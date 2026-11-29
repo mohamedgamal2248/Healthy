@@ -5,8 +5,9 @@ import { addDays, weekStart } from "@/lib/dates";
 import { weeklyInsight } from "./ai/extra";
 import { dailyTarget } from "./food";
 import { bmr, dailyCalories, dailyWaterCups, weeklyAdjustment, type Goal, type Activity, type Sex } from "@/lib/nutrition";
-import { buildWeekPlan, isAffordable, MAX_SERV, planPool, rebalanceDay, requiredTags, type PlanMealRef, type PlanDay } from "@/lib/planner";
+import { buildWeekPlan, inDefaultPool, MAX_SERV, planPool, rebalanceDay, requiredTags, type PlanMealRef, type PlanDay } from "@/lib/planner";
 import { MEAL_SEEDS } from "@/data/meals";
+import { homeRegion } from "@/lib/region";
 import { hasActivePlan, refundCredit, spendCredit } from "./credits";
 import { aiConfigured, trackUsage, estimateCostUsd, type Usage } from "./ai/provider";
 import { generateRecipe } from "./ai/recipe";
@@ -18,7 +19,7 @@ import { loadStreak, recentCompletedCount } from "./challenges";
 
 export type StoredPlan = {
   id: string; week_start: string; daily_calorie_target: number; daily_water_target: number; adjustment_kcal: number; created_at: string;
-  plan: { days: PlanDay[]; notes: { gaps_unfilled: number; ai_filled: number; balanced?: boolean; version?: number } };
+  plan: { days: PlanDay[]; notes: { gaps_unfilled: number; ai_filled: number; balanced?: boolean; version?: number; region?: string } };
 };
 
 type Weight = { weight_kg: number; logged_date: string; is_official: boolean; created_at: string };
@@ -54,13 +55,13 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
   const calorieTarget = dailyCalories(input); // never below 1,200 kcal
   const water = dailyWaterCups(input.weightKg);
 
-  const allMeals = must(await db().from("hl_meals").select("id,meal_type,name_ar,name_en,calories,protein_g,tags,cuisine,ingredients,ingredient_keys").eq("active", true)) as PlanMealRef[];
+  const allMeals = must(await db().from("hl_meals").select("id,meal_type,name_ar,name_en,calories,protein_g,tags,cuisine,region,ingredients,ingredient_keys").eq("active", true)) as PlanMealRef[];
   // Default plan: the affordable Egyptian set only. International / premium meals only when the user opted in.
   // Allergies and disliked foods are honoured here too (same matcher the AI uses): a plan must never contain them.
   const prefs = prefsFromProfile(p);
   const exclude = (text: string) => !!violatesPrefs(text, prefs);
   const mealText = (m: PlanMealRef) => `${m.name_ar} ${m.name_en} ${(m.ingredients ?? []).map((i) => i.item).join(" ")} ${(m.ingredient_keys ?? []).join(" ")}`;
-  const meals = planPool(allMeals, !!(p as { plan_premium?: boolean }).plan_premium).filter((m) => !exclude(mealText(m)));
+  const meals = planPool(allMeals, !!(p as { plan_premium?: boolean }).plan_premium, homeRegion(p)).filter((m) => !exclude(mealText(m)));
   // "Regenerate" must give a genuinely different plan: a new seed (version + 1) and a preference for meals the current plan does not use.
   const version = kind === "regenerate" && current ? (current.plan.notes?.version ?? 0) + 1 : 0;
   const avoid = kind === "regenerate" && current ? current.plan.days.flatMap((d) => d.slots.filter((x) => x.type !== "snack" && x.meal_id).map((x) => x.meal_id as string)) : undefined;
@@ -106,7 +107,7 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
   const aiWasNeeded = built.gaps.length > 0 && aiConfigured();
   // A paid regenerate whose AI part produced nothing is not delivered work: the caller refunds it.
   if (requestId && aiWasNeeded && aiFilled === 0) throw new HttpError(502, "ai_failed", "تعذّر إكمال الخطة هذه المرة. أعدنا لك الكريدت تلقائيًا، حاول مرة أخرى.", "We couldn't complete the plan this time. Your credit was refunded automatically; please try again.");
-  const planJson = { days: built.days, notes: { gaps_unfilled: unfilled, ai_filled: aiFilled, balanced: true, version } };
+  const planJson = { days: built.days, notes: { gaps_unfilled: unfilled, ai_filled: aiFilled, balanced: true, version, region: homeRegion(p) } };
 
   const row = must(
     await db().from("hl_diet_plans").upsert({ username: a.username, week_start: week, daily_calorie_target: calorieTarget, daily_water_target: water, adjustment_kcal: adjustment, plan: planJson, status: "active", created_at: new Date().toISOString() }, { onConflict: "username,week_start" }).select("*").single(),
@@ -160,14 +161,16 @@ export async function createPlan(a: Auth, mode: "auto" | "regenerate"): Promise<
  * Plans saved before the daily-target fix can be off target or contain premium / imported meals. They are rebuilt for free
  * (no credit, same weekly adjustment) the next time the user opens the plan.
  */
-const CUISINE = new Map(MEAL_SEEDS.map((m) => [m.id, m.cuisine]));
-export function planNeedsRepair(p: StoredPlan, premium: boolean): boolean {
+const SEED_BY_ID = new Map(MEAL_SEEDS.map((m) => [m.id, m]));
+export function planNeedsRepair(p: StoredPlan, premium: boolean, region?: string): boolean {
   // Plans from before the realistic-portion rule (up to 3x servings) are rebuilt once with snacks instead.
   if (p.plan.days.some((d) => d.slots.some((s) => s.servings > MAX_SERV))) return true;
+  // The user's menu region changed (or their country was detected): rebuild once from the right regional pack.
+  if (!premium && (p.plan.notes?.region ?? "egypt") !== (region ?? "egypt")) return true;
   if (p.plan.notes?.balanced) return false; // built by the current rules: never rebuilt again (no loop)
   const target = p.daily_calorie_target;
   const off = p.plan.days.some((d) => d.slots.length >= 3 && Math.abs(d.total_kcal - target) > target * 0.05);
-  const imported = !premium && p.plan.days.some((d) => d.slots.some((s) => s.source === "catalogue" && s.meal_id && s.type !== "snack" && !isAffordable({ id: s.meal_id, meal_type: s.type, name_ar: s.name_ar, name_en: s.name_en, calories: 0, protein_g: 0, tags: [], cuisine: CUISINE.get(s.meal_id) })));
+  const imported = !premium && p.plan.days.some((d) => d.slots.some((s) => s.source === "catalogue" && s.meal_id && s.type !== "snack" && !inDefaultPool({ id: s.meal_id, meal_type: s.type, name_ar: s.name_ar, name_en: s.name_en, calories: 0, protein_g: 0, tags: [], cuisine: SEED_BY_ID.get(s.meal_id)?.cuisine, region: SEED_BY_ID.get(s.meal_id)?.region }, region)));
   return off || imported;
 }
 export async function repairPlansIfNeeded(a: Auth): Promise<void> {
@@ -175,7 +178,7 @@ export async function repairPlansIfNeeded(a: Auth): Promise<void> {
   const premium = !!(a.profile as { plan_premium?: boolean }).plan_premium;
   for (const w of [week, addDays(week, 7)]) {
     const cur = await planForWeek(a.username, w);
-    if (cur && planNeedsRepair(cur, premium)) {
+    if (cur && planNeedsRepair(cur, premium, homeRegion(a.profile))) {
       try { await generate(a, w, "regenerate", null); } catch (e) { console.error("[plan] repair skipped", e instanceof Error ? e.message : e); }
     }
   }

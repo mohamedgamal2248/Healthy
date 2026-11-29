@@ -45,11 +45,11 @@ test("calories never go below 1,200 even for aggressive inputs", () => {
   assert.ok(weeklyAdjustment("lose", 80, 80, -300) >= -300);
 });
 
-test("catalogue: 110 meals (30+40 Egyptian, 40 international), no emoji, no forbidden words, keys valid", async () => {
-  assert.equal(MEAL_SEEDS.length, 110);
+test("catalogue: 155 meals (70 Egyptian, 85 international), no emoji, no forbidden words, keys valid", async () => {
+  assert.equal(MEAL_SEEDS.length, 155);
   assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "egyptian").length, 70);
-  assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "international").length, 40);
-  const forbidden = ["خنزير", "نبيذ", "كحول", "حلال", "حرام", "halal", "haram", "pork", "bacon", "wine", "beer", "mirin", "sake", "gelatin"];
+  assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "international").length, 85);
+  const forbidden = ["خنزير", "نبيذ", "كحول", "حلال", "حرام", "halal", "haram", "pork", "bacon", "wine", "beer", "mirin", "sake", "gelatin", "ham", "lard", "pepperoni", "prosciutto", "chorizo", "salami", "rum", "vodka", "whisky", "brandy", "liqueur", "alcohol", "خمر", "نبيذ", "بيرة", "لارد", "سلامي", "بيبروني"];
   for (const m of MEAL_SEEDS) { const words = JSON.stringify(m).toLowerCase().split(/[^\p{L}]+/u); for (const f of forbidden) assert.ok(!words.includes(f), `${m.id}: ${f}`); }
   const { INGREDIENT_MAP } = await import("../src/data/ingredients");
   for (const m of MEAL_SEEDS) for (const i of m.ingredients) if (i.key) assert.ok(INGREDIENT_MAP[i.key], `${m.id}: ${i.key}`);
@@ -58,7 +58,7 @@ test("catalogue: 110 meals (30+40 Egyptian, 40 international), no emoji, no forb
     assert.ok(m.steps.length >= 3 && m.ingredients.length >= 3 && m.calories > 0 && m.protein_g > 0, m.id);
     assert.ok(!emoji.test(JSON.stringify(m)), m.id);
   }
-  assert.equal(new Set(MEAL_SEEDS.map((m) => m.id)).size, 110);
+  assert.equal(new Set(MEAL_SEEDS.map((m) => m.id)).size, 155);
   assert.ok(CHALLENGE_SEEDS.length >= 14);
 });
 
@@ -162,7 +162,7 @@ test("AI answers in the language the user wrote in", () => {
 
 import { MEALS_EN } from "../src/data/meals-en";
 test("every catalogue meal has English ingredients and steps matching the Arabic structure", () => {
-  const bad = /pork|bacon|wine|beer|mirin|sake|gelatin|halal|haram/i;
+  const bad = /pork|bacon|\bwine|\bbeer|mirin|\bsake\b|gelatin|halal|haram|\bham\b|\blard\b|pepperoni|prosciutto|chorizo|salami|\brum\b|vodka|whisky|brandy|liqueur|alcohol/i;
   for (const m of MEAL_SEEDS) {
     const en = MEALS_EN[m.id];
     assert.ok(en, `missing EN for ${m.id}`);
@@ -1167,4 +1167,34 @@ test("diary: the add sheet offers today's plan meals first and the /food answers
   const page = readFileSync("src/app/diary/page.tsx", "utf8");
   assert.match(page, /initialTab === "meals" && plan\.length > 0 \? "plan"/);
   assert.match(page, /logged\.has\(s\.meal_id\)/); // a plan meal already in the diary is shown as done, not added twice
+});
+
+test("regional packs: every dish has both languages and its country, each pack can feed a full week, country maps to the right menu", async () => {
+  const { regionOfCountry, homeRegion } = await import("../src/lib/region");
+  const { planPool, buildWeekPlan } = await import("../src/lib/planner");
+  assert.equal(regionOfCountry("KR"), "east_asia");
+  assert.equal(regionOfCountry("hk"), "east_asia");
+  assert.equal(regionOfCountry("US"), "usa");
+  assert.equal(regionOfCountry("IN"), "india");
+  assert.equal(regionOfCountry("VN"), "sea");
+  assert.equal(regionOfCountry("EG"), "egypt");
+  assert.equal(regionOfCountry("DZ"), "egypt");
+  assert.equal(regionOfCountry(null), "egypt");
+  assert.equal(homeRegion({ menu_region: "india", country: "US" }), "india", "the user's own pick wins");
+  assert.equal(homeRegion({ menu_region: null, country: "US" }), "usa");
+  const meals = MEAL_SEEDS.map((m) => ({ id: m.id, meal_type: m.meal_type, name_ar: m.name_ar, name_en: m.name_en, calories: m.calories, protein_g: m.protein_g, tags: m.tags as string[], cuisine: m.cuisine, region: m.region }));
+  for (const region of ["east_asia", "usa", "india", "sea"]) {
+    const pool = planPool(meals, false, region);
+    assert.ok(pool.every((m) => m.region === region), `${region}: pool is the regional pack`);
+    for (const t of ["breakfast", "lunch", "dinner"]) assert.ok(pool.filter((m) => m.meal_type === t).length >= 4, `${region} ${t}`);
+    const plan = buildWeekPlan({ meals: pool, calorieTarget: 1800, conditions: [], goal: "maintain", weekStart: "2026-11-30", seed: "u" });
+    assert.equal(plan.days.length, 7);
+    assert.ok(plan.days.every((d) => d.slots.filter((s) => s.type !== "snack").length === 3));
+  }
+  assert.ok(planPool(meals, false, "egypt").every((m) => m.cuisine === "egyptian"), "Egypt keeps the affordable Egyptian default");
+  for (const m of MEAL_SEEDS.filter((x) => x.cuisine === "international")) {
+    assert.ok(m.origin_ar && m.origin_en && m.region !== "egypt", m.id);
+    assert.ok(/[\u0600-\u06FF]/.test(m.name_ar) && !/[\u0600-\u06FF]/.test(m.name_en), m.id);
+  }
+  for (const region of ["east_asia", "usa", "india", "sea"]) assert.ok(MEAL_SEEDS.filter((m) => m.region === region).length >= 14, region);
 });

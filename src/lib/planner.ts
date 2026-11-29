@@ -1,7 +1,7 @@
 import { SPLIT, clampCalories } from "./nutrition";
 import { addDays, hash } from "./dates";
 
-export type PlanMealRef = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; calories: number; protein_g: number; tags: string[]; cuisine?: string; ingredients?: { item: string }[]; ingredient_keys?: string[] };
+export type PlanMealRef = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; calories: number; protein_g: number; tags: string[]; cuisine?: string; region?: string; ingredients?: { item: string }[]; ingredient_keys?: string[] };
 
 /** Imported / expensive ingredients and dishes: kept out of the default plan, available only with "international / premium" on. */
 const PREMIUM = /shrimp|prawn|جمبري|avocado|افوكادو|أفوكادو|coconut|جوز الهند|bulgogi|بولجوجي|curry|كاري|salmon|سلمون|teriyaki|تيرياكي|tom-?yum|توم يام|taco|تاكو|prosciutto|truffle|ratatouille|burrito|bibimbap|bruschetta|minestrone|pesto/i;
@@ -10,8 +10,23 @@ export function isAffordable(m: PlanMealRef): boolean {
   if (m.cuisine && m.cuisine !== "egyptian") return false;
   return !PREMIUM.test(`${m.id} ${m.name_en} ${m.name_ar} ${(m.ingredients ?? []).map((i) => i.item).join(" ")}`);
 }
-/** The meals a plan may use: affordable Egyptian ones by default, everything when the user opts into international / premium. */
-export const planPool = (meals: PlanMealRef[], premium: boolean) => (premium ? meals : meals.filter(isAffordable));
+/** Meals of the user's home region for a regional menu (anything but the default Egyptian one). */
+const inRegion = (m: PlanMealRef, region: string) => m.region === region;
+const enoughPerType = (list: PlanMealRef[]) => (["breakfast", "lunch", "dinner"] as const).every((t) => list.filter((m) => m.meal_type === t).length >= 4);
+/** Is this meal part of the default pool for the region (the check used to rebuild old plans)? */
+export const inDefaultPool = (m: PlanMealRef, region?: string) => (region && region !== "egypt" ? inRegion(m, region) : isAffordable(m));
+/**
+ * The meals a plan may use: the user's regional pack (Korea, USA, India...) when they have one, otherwise the affordable Egyptian set;
+ * everything when the user opts into the full catalogue. A regional pack too small to plan from falls back to the Egyptian set.
+ */
+export const planPool = (meals: PlanMealRef[], premium: boolean, region?: string) => {
+  if (premium) return meals;
+  if (region && region !== "egypt") {
+    const pack = meals.filter((m) => inRegion(m, region));
+    if (enoughPerType(pack)) return pack;
+  }
+  return meals.filter(isAffordable);
+};
 
 export type PlanSlot = {
   type: "breakfast" | "lunch" | "dinner" | "snack";

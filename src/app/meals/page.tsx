@@ -8,14 +8,19 @@ import { MealCard } from "@/components/MealCard";
 import { Icon } from "@/components/Icon";
 import { EatTabs } from "@/components/EatTabs";
 import { INGREDIENTS, INGREDIENT_MAP, MEAL_TAGS } from "@/data/ingredients";
+import { REGION_LABEL, REGION_ORDER } from "@/lib/region";
 import { IngredientsAiSheet } from "@/components/IngredientsAi";
 import type { MealRow } from "@/server/meals";
 
 function MealsInner() {
-  const { tr, lang, toast, errMsg } = useApp();
+  const { tr, lang, toast, errMsg, me } = useApp();
   const [tags, setTags] = useState<string[]>([]);
   const [type, setType] = useState("");
-  const [cuisine, setCuisine] = useState("");
+  const [region, setRegion] = useState("");
+  const home = me?.profile.home_region ?? "egypt";
+  const [regionTouched, setRegionTouched] = useState(false);
+  // Signed-in users start on their own menu (e.g. Korea for a user in Seoul); everyone can switch.
+  useEffect(() => { if (!regionTouched && home !== "egypt") setRegion(home); }, [home, regionTouched]);
   const [q, setQ] = useState("");
   const [qd, setQd] = useState("");
   useEffect(() => { const t = setTimeout(() => setQd(q), 250); return () => clearTimeout(t); }, [q]);
@@ -30,7 +35,7 @@ function MealsInner() {
       p.set("have", have.length ? have.join(",") : "__none__"); // other filters are hidden in this mode, so they are not applied
     } else {
       if (type) p.set("type", type);
-      if (cuisine) p.set("cuisine", cuisine);
+      if (region) p.set("region", region);
       if (tags.length) p.set("tags", tags.join(","));
       if (qd.trim()) p.set("q", qd.trim());
     }
@@ -51,7 +56,7 @@ function MealsInner() {
   return (
     <div className="py-5">
       <EatTabs />
-      <PageHeader title={tr("كتالوج الوجبات", "Meal catalogue")} sub={tr("وجبات مصرية صحية من مكونات رخيصة ومتوفرة", "Healthy Egyptian and international meals from affordable, easy-to-find ingredients")} />
+      <PageHeader title={tr("كتالوج الوجبات", "Meal catalogue")} sub={tr("وجبات صحية من مصر وشرق آسيا وأمريكا والهند وجنوب شرق آسيا، كلها بدون لحم خنزير وبدون كحول", "Healthy meals from Egypt, East Asia, the USA, India and South-East Asia, all free of pork and alcohol")} />
       <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-brand-50 p-1.5">
         {([["browse", tr("تصفح الوجبات", "Browse")], ["have", tr("عندي المكونات دي", "I have these ingredients")]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`min-h-11 rounded-xl px-3 text-sm font-extrabold transition ${mode === k ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft"}`}>{l}</button>
@@ -61,7 +66,7 @@ function MealsInner() {
       {mode === "browse" ? (
         <div className="mb-5 space-y-3">
           <div className="relative"><Icon name="search" size={18} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-ink-soft" /><input className="field !ps-11" placeholder={tr("ابحث باسم الوجبة…", "Search meals…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("بحث", "Search")} /></div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={tr("المطبخ", "Cuisine")}>{[["", tr("كل المطابخ", "All cuisines")], ["egyptian", tr("مصري", "Egyptian")], ["international", tr("عالمي", "International")]].map(([k, l]) => (<button key={k} className="chip" aria-pressed={cuisine === k} onClick={() => setCuisine(k)}>{l}</button>))}</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={tr("المطبخ", "Cuisine")}>{[["", tr("كل المطابخ", "All cuisines")], ...REGION_ORDER.map((k) => [k, tr(REGION_LABEL[k][0], REGION_LABEL[k][1])] as [string, string])].map(([k, l]) => (<button key={k} className="chip" aria-pressed={region === k} onClick={() => { setRegionTouched(true); setRegion(k); }}>{l}{k !== "" && k === home && home !== "egypt" ? tr(" (بلدك)", " (yours)") : ""}</button>))}</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label={tr("نوع الوجبة", "Meal type")}>{types.map(([k, l]) => (<button key={k} className="chip" aria-pressed={type === k} onClick={() => setType(k)}>{l}</button>))}</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label={tr("فلاتر", "Filters")}>{MEAL_TAGS.map((t) => (<button key={t.key} className="chip" aria-pressed={tags.includes(t.key)} onClick={() => toggle(tags, t.key, setTags)}>{tr(t.ar, t.en)}</button>))}</div>
         </div>

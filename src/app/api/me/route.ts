@@ -7,6 +7,7 @@ import { getBalances } from "@/server/credits";
 import { rateLimit } from "@/server/ratelimit";
 import { validTz } from "@/lib/dates";
 import { latestWeight, logWeight } from "@/server/weight";
+import { homeRegion } from "@/lib/region";
 import { ALLERGENS, EQUIPMENT, JOINTS, LEVELS, cleanDislikes } from "@/lib/ai-prefs";
 
 export const GET = route(async (req) => {
@@ -21,7 +22,7 @@ export const GET = route(async (req) => {
   const { pi_uid: _uid, token_version: _tv, deleted_at: _d, created_at: _c, country: _cc, last_seen_at: _ls, ...profile } = a.profile;
   void _uid; void _tv; void _d; void _c; void _cc; void _ls;
   const lw = await latestWeight(a.username);
-  return ok({ profile: { ...profile, weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
+  return ok({ profile: { ...profile, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
 });
 
 const Patch = z.object({
@@ -39,6 +40,7 @@ const Patch = z.object({
   avoid_joints: z.array(z.enum(JOINTS)).max(4).optional(),
   household: z.number().int().min(1).max(8).nullable().optional(),
   plan_premium: z.boolean().optional(),
+  menu_region: z.enum(["egypt", "east_asia", "usa", "india", "sea"]).nullable().optional(),
   language: z.enum(["ar", "en"]).optional(),
   timezone: z.string().max(60).optional(),
   leaderboard_visible: z.boolean().optional(),

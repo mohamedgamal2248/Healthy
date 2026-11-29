@@ -7,7 +7,7 @@ import type { MealIngredient } from "@/data/meals";
 export type MealRow = {
   id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null;
   time_min: number; calories: number; protein_g: number; cost_egp: number; why_ar: string; why_en: string;
-  cuisine: "egyptian" | "international"; origin_ar: string | null; origin_en: string | null;
+  cuisine: "egyptian" | "international"; region: string; origin_ar: string | null; origin_en: string | null;
   ingredients_en: { item: string; qty: string }[] | null; steps_en: string[] | null;
   tags: string[]; ingredients: MealIngredient[]; missing_keys?: string[]; ingredient_keys: string[]; steps: string[]; active: boolean;
 };
@@ -34,11 +34,12 @@ async function activeMeals(): Promise<MealRow[]> {
 export const PANTRY_KEYS = new Set(["onion", "garlic", "lemon"]);
 const MAX_MISSING = 2;
 
-export async function listMeals(f: { cuisine?: string; type?: string; tags?: string[]; have?: string[]; q?: string }): Promise<MealRow[]> {
+export async function listMeals(f: { cuisine?: string; region?: string; type?: string; tags?: string[]; have?: string[]; q?: string }): Promise<MealRow[]> {
   const q = f.q?.trim();
   const base = (await activeMeals()).filter(
     (m) =>
       (!f.cuisine || (f.cuisine !== "egyptian" && f.cuisine !== "international") || m.cuisine === f.cuisine) &&
+      (!f.region || m.region === f.region) &&
       (!f.type || m.meal_type === f.type) &&
       (!f.tags?.length || f.tags.every((t) => m.tags.includes(t))) &&
       (!q || m.name_ar.includes(q) || m.name_en.toLowerCase().includes(q.toLowerCase())),

@@ -28,6 +28,7 @@ export type Profile = {
   reminder_hour: number;
   token_version: number;
   country: string | null;
+  menu_region: string | null;
   last_seen_at: string | null;
   notify_news: boolean;
   notify_events: boolean;

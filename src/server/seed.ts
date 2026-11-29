@@ -24,7 +24,7 @@ async function seedOnce(): Promise<void> {
     must(
       await db().from("hl_meals").upsert(
         MEAL_SEEDS.map((x) => ({
-          id: x.id, cuisine: x.cuisine, origin_ar: x.origin_ar ?? null, origin_en: x.origin_en ?? null, meal_type: x.meal_type, name_ar: x.name_ar, name_en: x.name_en, time_min: x.time_min, calories: x.calories,
+          id: x.id, cuisine: x.cuisine, region: x.region, origin_ar: x.origin_ar ?? null, origin_en: x.origin_en ?? null, meal_type: x.meal_type, name_ar: x.name_ar, name_en: x.name_en, time_min: x.time_min, calories: x.calories,
           protein_g: x.protein_g, cost_egp: x.cost_egp, why_ar: x.why_ar, why_en: x.why_en, tags: x.tags, ingredients: x.ingredients, steps: x.steps, ingredients_en: MEALS_EN[x.id]?.ingredients ?? null, steps_en: MEALS_EN[x.id]?.steps ?? null,
           ingredient_keys: Array.from(new Set(x.ingredients.map((i) => i.key).filter(Boolean))), active: true,
         })),
