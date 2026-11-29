@@ -743,6 +743,7 @@ const CODE_MEANING: Record<string, [string, string]> = {
   bad_request: ["بيانات غير صالحة", "Invalid input"],
   rate_limited: ["تجاوز حد التكرار", "Rate limit reached"],
   refused: ["رفض أمان", "Safety refusal"],
+  ai_paused: ["الذكاء الاصطناعي متوقف بقرارك من تبويب التحكم (مقصود)", "AI is paused by you in the Control tab (on purpose)"],
   refused_child: ["طلب لطفل أو لأقل من 18 سنة (مرفوض بقصد)", "A request for a child or under-18 (declined by design)"],
   refused_medical: ["طلب طبي: تشخيص أو علاج أو دواء أو جرعة (مرفوض بقصد)", "A medical request: diagnosis, treatment, medicine or dose (declined by design)"],
   no_credits: ["لا رصيد", "No credits"],

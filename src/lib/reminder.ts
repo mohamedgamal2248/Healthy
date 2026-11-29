@@ -193,3 +193,10 @@ export function weeklyText(w: WeekSummary, lang: "ar" | "en"): { title: string; 
   if (w.weightDelta !== null && w.towardGoal && Math.abs(w.weightDelta) >= 0.1) parts.push(`weight ${w.weightDelta > 0 ? "+" : "-"}${Math.abs(w.weightDelta).toFixed(1)} kg`);
   return { title: "Your week with Healthy", body: parts.join(" · ") };
 }
+
+/** A few hours after signing up, for people who have not logged a meal or finished a challenge yet: one small, concrete first step. */
+export function welcomeNudgeText(lang: "ar" | "en"): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: "سجّل أول وجبة في ١٠ ثواني", body: "اختر من ١٥٥ وجبة أو صوّر طبقك، وشوف سعراتك فورًا" }
+    : { title: "Log your first meal in 10 seconds", body: "Pick from 155 meals or snap your plate and see your calories right away." };
+}

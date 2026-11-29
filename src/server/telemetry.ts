@@ -44,6 +44,8 @@ export function recordRequest(url: string, method: string, status: number, ms: n
     r = { n: 0, ms_sum: 0, ms_max: 0, e5: 0, e4: 0, slow: 0 };
     rows.set(route, r);
   }
+  // An AI pause switched on by the owner answers 503 on purpose: it is counted with the client-side refusals, never as a server fault.
+  if (status === 503 && (error as { code?: unknown } | undefined)?.code === "ai_paused") status = 429;
   r.n++; r.ms_sum += ms; r.ms_max = Math.max(r.ms_max, ms);
   if (status >= 500) r.e5++; else if (status >= 400) r.e4++;
   if (ms > slowLimitMs(route)) r.slow++;

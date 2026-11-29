@@ -8,6 +8,7 @@ import { Gate, Notice, PageSkeleton, Spinner } from "@/components/ui";
 import { CalorieCard, FoodTile, MacroRings, WeekStrip } from "@/components/Rings";
 import { useRouter } from "next/navigation";
 import { SurpriseCard } from "@/components/SurpriseCard";
+import { QuickProfile } from "@/components/QuickProfile";
 import { ChallengeCard, StreakHeader, type ChallengeItem } from "@/components/Challenge";
 import { MealCard } from "@/components/MealCard";
 import { CreditBalance } from "@/components/Domain";
@@ -34,7 +35,8 @@ function NextStep({ d }: { d: Today }) {
   const { tr } = useApp();
   const left = d.challenges.filter((c) => c.status !== "completed").length;
   let step: { ar: string; en: string; href: string; icon: "user" | "flame" | "utensils" | "trophy" } | null = null;
-  if (!d.profileReady) step = { ar: "أكمل ملفك الصحي (دقيقة واحدة)", en: "Complete your health profile (1 minute)", href: "/profile", icon: "user" };
+  if (!d.profileReady) return null; // the quick start card above covers this
+  if (d.food && d.food.target == null) step = { ar: "أضف طولك ووزنك لهدف سعراتك اليومي", en: "Add your height and weight for a daily calorie goal", href: "/profile", icon: "user" };
   else if (left > 0) step = { ar: left === 1 ? "تحدٍّ واحد باقي اليوم" : `${left} تحديات باقية اليوم`, en: left === 1 ? "One challenge left today" : `${left} challenges left today`, href: "#ch", icon: "flame" };
   if (!step) return null;
   const inner = (<><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white"><Icon name={step.icon} size={22} /></span><span className="min-w-0 flex-1"><span className="block text-xs font-extrabold text-brand-700">{tr("خطوتك الآن", "Your next step")}</span><span className="block font-extrabold">{tr(step.ar, step.en)}</span></span><Icon name="chevronR" size={20} className="text-brand-600 rtl:rotate-180" /></>);
@@ -99,11 +101,7 @@ function TodayInner() {
 
   return (
     <div className="space-y-5 py-5">
-      {!d.profileReady && (
-        <Notice tone="warn" icon="user">
-          <div className="flex flex-wrap items-center gap-3"><span>{tr("أكمل ملفك الصحي وأكّد التنبيه الصحي لتفعيل Healthy AI والنظام الغذائي.", "Complete your health profile and accept the disclaimer to unlock Healthy AI and diet plan.")}</span><Link href="/profile" className="btn-primary btn-sm">{tr("أكمل الملف", "Complete profile")}</Link></div>
-        </Notice>
-      )}
+      {!d.profileReady && <QuickProfile onDone={load} />}
       {d.reminder === "inactive" && (
         <Notice tone="info" icon="bell">{tr("وحشتنا! لسه تحديات النهاردة مستنياك، وكل يوم جديد فرصة جديدة. ابدأ بتحدي واحد بس.", "We missed you! Today's challenges are waiting; every day is a fresh start. Begin with just one.")}</Notice>
       )}

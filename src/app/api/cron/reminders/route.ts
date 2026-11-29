@@ -14,7 +14,7 @@ const BATCH = 500;
 const MAX_ROUNDS = 20; // up to 10,000 people per run; later runs pick up the rest
 
 type Claimed = { username: string; pi_uid: string | null; language: string | null; notify_pi: boolean; title: string; body: string };
-type Out = { broadcasts?: number; engagement?: { weekly: number; risk: number }; due: number; pi: { requested: number; delivered: number; errors: number }; push: { devices: number; sent: number; removed: number; failed: number }; expiry: number };
+type Out = { broadcasts?: number; engagement?: { weekly: number; risk: number; welcome: number }; due: number; pi: { requested: number; delivered: number; errors: number }; push: { devices: number; sent: number; removed: number; failed: number }; expiry: number };
 
 /** Send one notification to a person on every channel they allow (Pi Notification Center + their registered browsers). */
 async function deliver(items: Claimed[], out: Out, kind: "reminder" | "expiry") {

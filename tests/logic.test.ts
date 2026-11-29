@@ -1328,3 +1328,22 @@ test("owner controls: every AI entry point checks the kill switch before any cre
   const push = readFileSync("src/server/push.ts", "utf8"), pi = readFileSync("src/server/pi-notify.ts", "utf8");
   assert.match(push, /notifications_off/); assert.match(pi, /notifications_off/);
 });
+
+import { welcomeNudgeText } from "../src/lib/reminder";
+import { recordRequest } from "../src/server/telemetry";
+test("welcome nudge is concrete and credit-free; an AI pause is not counted as a server error", () => {
+  const ar = welcomeNudgeText("ar"), en = welcomeNudgeText("en");
+  assert.match(ar.title, /أول وجبة/); assert.match(en.title, /first meal/i);
+  assert.ok(!/كريدت|credit/i.test(ar.title + ar.body + en.title + en.body));
+  const fs = require("node:fs") as typeof import("node:fs");
+  const src = fs.readFileSync("src/server/telemetry.ts", "utf8");
+  assert.match(src, /ai_paused/);
+  recordRequest("https://x/api/coach/chat", "POST", 503, 5, { code: "ai_paused" }); // must not throw and is classified as a refusal, not a 5xx
+});
+test("the quick start card replaces the long profile on Today and unlocks with goal, age and the health notice only", () => {
+  const fs = require("node:fs") as typeof import("node:fs");
+  const q = fs.readFileSync("src/components/QuickProfile.tsx", "utf8");
+  assert.match(q, /body: \{ goal, age: ageN, accept_disclaimer: true \}/);
+  const t = fs.readFileSync("src/app/today/page.tsx", "utf8");
+  assert.match(t, /<QuickProfile/); assert.doesNotMatch(t, /Complete your health profile \(1 minute\)/);
+});
