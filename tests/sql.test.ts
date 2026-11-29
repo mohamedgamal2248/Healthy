@@ -199,3 +199,28 @@ test("plan autolog: a day is claimed once, and the plan day reports whether it w
   assert.equal(r.auto, true); assert.equal(Number(r.servings), 1.5);
   await assert.rejects(pg.query("insert into hl_food_log (username, date, name, calories, protein_g, source, servings) values ('alice','2026-11-28','x',1,1,'meal',9)")); // portion limits are enforced by the database
 });
+
+test("admin insight functions run and count what they should (today, funnel, notifications, economics, experiments)", async () => {
+  const pg = await db();
+  for (const r of ["service_role", "anon", "authenticated"]) await pg.exec(`do $$ begin create role ${r}; exception when duplicate_object then null; end $$`);
+  for (const f of ["0015_admin_activity", "0016_monitoring", "0017_user_country", "0018_broadcasts", "0019_notifications", "0022_plan_day", "0023_plan_autolog", "0026_ai_reports", "0030_admin_control"]) {
+    await pg.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8").replace(/revoke all on [\s\S]*?;/g, "").replace(/grant execute on [\s\S]*?;/g, ""));
+  }
+  await pg.exec("update hl_profiles set created_at = now() - interval '3 days', country = 'US'");
+  await pg.exec("insert into hl_user_days (username, day) values ('alice', (now() - interval '3 days')::date), ('alice', (now() - interval '1 day')::date), ('bob', (now() - interval '3 days')::date)");
+  await pg.exec("insert into hl_notif_log (username, kind, opened_at) values ('alice','reminder', now()), ('bob','reminder', null), ('alice','once:risk_2026-11-29', now())");
+  const today = (await pg.query<{ r: Record<string, unknown> }>("select hl_admin_today() r")).rows[0].r;
+  assert.equal(Number(today.new24), 0); assert.equal(Number(today.d1_elig), 2); assert.equal(Number(today.d1_back), 1, "only alice came back after day 0");
+  assert.deepEqual(today.flags, {});
+  const f = (await pg.query<{ r: { overall: Record<string, number>; by_country: { key: string; registered: number }[] } }>("select hl_admin_funnel(30) r")).rows[0].r;
+  assert.equal(Number(f.overall.registered), 2); assert.equal(Number(f.overall.d2), 1); assert.equal(f.by_country[0].key, "US");
+  const n = (await pg.query<{ r: { by_kind: { kind: string; sent: number; opened: number }[] } }>("select hl_admin_notif_perf(14) r")).rows[0].r;
+  const rem = n.by_kind.find((k) => k.kind === "reminder")!;
+  assert.equal(Number(rem.sent), 2); assert.equal(Number(rem.opened), 1);
+  assert.ok(n.by_kind.some((k) => k.kind === "risk"), "once:risk_<date> is grouped as 'risk'");
+  const e = (await pg.query<{ r: { weeks: unknown[]; top_users: unknown[] } }>("select hl_admin_economics(4) r")).rows[0].r;
+  assert.equal(e.weeks.length, 4);
+  await pg.exec("insert into hl_experiment_assign (exp_key, username, variant, assigned_at) values ('surprise_card','alice','test', now() - interval '3 days'), ('surprise_card','bob','control', now() - interval '3 days')");
+  const x = (await pg.query<{ r: { key: string; variants: { variant: string; d1: number; d1_elig: number }[] }[] }>("select hl_admin_experiments() r")).rows[0].r.find((y) => y.key === "surprise_card")!;
+  assert.equal(x.variants.find((v) => v.variant === "test")!.d1, 1); assert.equal(x.variants.find((v) => v.variant === "control")!.d1, 0);
+});

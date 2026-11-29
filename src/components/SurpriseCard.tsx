@@ -6,14 +6,14 @@ import { useApp } from "./AppProvider";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 
-type State = { opened: boolean; item: { rarity: "common" | "rare"; kind: "fact" | "tip" | "mini"; ar: string; en: string } | null; count: number };
+type State = { hidden?: boolean; opened: boolean; item: { rarity: "common" | "rare"; kind: "fact" | "tip" | "mini"; ar: string; en: string } | null; count: number };
 
 /** Today's surprise: a tip, a fact or a 30-second mini challenge, revealed on tap. Different every day, sometimes a rare one. No credits. */
 export function SurpriseCard() {
   const { tr, lang, toast, errMsg } = useApp();
   const { data, setData } = useGet<State>("/surprise", () => undefined);
   const [busy, setBusy] = useState(false);
-  if (!data) return null;
+  if (!data || data.hidden) return null;
   const open = async () => {
     setBusy(true);
     try { setData(await api<State>("/surprise", { body: {} })); }

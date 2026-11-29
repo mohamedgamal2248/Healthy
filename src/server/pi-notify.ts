@@ -2,6 +2,7 @@
 // Delivery is best-effort per user: Pi silently skips people who have not granted the in_app_notifications scope
 // or turned notifications off. Limits from the docs: 256 notifications per request, 48 per user per 24 hours.
 import { rtlText } from "@/lib/arabic";
+import { flagOn } from "./flags";
 const PI_API = "https://api.minepi.com/v2";
 export const NOTIFY_BATCH = 256;
 
@@ -14,6 +15,7 @@ export async function sendPiNotifications(items: PiNotification[]): Promise<Noti
   const key = process.env.PI_API_KEY;
   if (!key || !items.length) return { requested: items.length, delivered: 0, error: key ? undefined : "no_api_key" };
   if (items.length > NOTIFY_BATCH) throw new Error("batch too large");
+  if (await flagOn("notifications_off")) return { requested: items.length, delivered: 0, error: "paused" }; // the owner paused every notification
   try {
     const res = await fetch(`${PI_API}/in_app_notifications/notify`, {
       method: "POST",

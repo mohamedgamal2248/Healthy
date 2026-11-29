@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { Icon, Logo } from "./Icon";
 import { useApp } from "./AppProvider";
 import { Sheet, Spinner } from "./ui";
+import { useGet } from "@/lib/useGet";
 
 // Bottom bar: the five things people do every day. Coach sits in the middle as the primary action.
 const MAIN = [
@@ -27,6 +28,7 @@ const MORE = [
 export function Shell({ children }: { children: ReactNode }) {
   const { me, ready, lang, setLang, tr, signIn, signingIn, signOut } = useApp();
   const path = usePathname();
+  const { data: status } = useGet<{ maintenance: { ar: string; en: string } | null; aiPaused: boolean }>("/public/status", () => undefined, { anon: true });
   const [more, setMore] = useState(false);
   const bare = path.startsWith("/r/"); // public shared recipe: minimal chrome
   const signedIn = !!me;
@@ -36,6 +38,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
+      {status?.maintenance && <div role="status" className="bg-sun-500 px-4 py-2 text-center text-sm font-extrabold text-white">{tr(status.maintenance.ar, status.maintenance.en)}</div>}
       <header className="sticky top-0 z-40 border-b border-line bg-white/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Link href={signedIn ? "/today" : "/"} className="flex items-center gap-2.5">

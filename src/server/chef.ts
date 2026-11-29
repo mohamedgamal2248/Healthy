@@ -15,6 +15,7 @@ import { foodDay } from "./food";
 import { addDays } from "@/lib/dates";
 import { createHash } from "node:crypto";
 import { detectLang, asLang } from "./ai/lang";
+import { assertAiOn } from "./flags";
 import { asksForBulk, cautionsFor, hasMedicalFlag, normalizeText, refusalReason, outputIsSafe, DOCTOR_NOTE_AR, DOCTOR_NOTE_EN, REFUSAL_AR, REFUSAL_EN } from "./ai/safety";
 
 export type CoachContent = {
@@ -129,6 +130,7 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
   if (text.length < 3 || text.length > AI_LIMITS.maxPromptChars) throw E.bad(`اكتب طلبًا قصيرًا (٣ إلى ${AI_LIMITS.maxPromptChars} حرفًا).`, `Keep your request short (3 to ${AI_LIMITS.maxPromptChars} characters).`);
   refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
+  await assertAiOn("generate");
   await enforceGenerationLimits(a.username);
 
   const req = must(
@@ -191,6 +193,7 @@ export async function scanMeal(a: Auth, image: unknown, note: unknown, uiLang?: 
   const text = typeof note === "string" ? note.trim().slice(0, 200) : "";
   if (text) refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
+  await assertAiOn("scan");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   await enforceGenerationLimits(a.username);
 
@@ -238,6 +241,7 @@ export async function fridgeMeals(a: Auth, imageIn: unknown, textIn: unknown, ui
   if (!image && text.length < 3) throw E.bad("صوّر ما عندك أو اكتب المكونات.", "Take a photo of what you have, or list the ingredients.");
   if (text) refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
+  await assertAiOn("fridge");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   await enforceGenerationLimits(a.username);
 
@@ -296,6 +300,7 @@ export async function refineResult(a: Auth, id: string, action: unknown, noteIn:
   const note = action === "swap" ? cleanNote(noteIn) : "";
   if (action === "swap" && note.length < 2) throw E.bad("اكتب اسم المكوّن اللي عايز تبدله.", "Type the ingredient you want to replace.");
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
+  await assertAiOn("refine");
 
   const since = new Date(Date.now() - 86400_000).toISOString();
   const mine = () => db().from("hl_ai_requests").select("id", { count: "exact", head: true }).eq("username", a.username).eq("type", "follow-up").gte("created_at", since);
@@ -368,6 +373,7 @@ export async function chatTurnReply(a: Auth, messagesIn: unknown, uiLang?: unkno
   const text = last.content;
   refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
+  await assertAiOn("chat");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   await enforceGenerationLimits(a.username);
 

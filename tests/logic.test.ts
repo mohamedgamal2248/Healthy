@@ -1316,3 +1316,15 @@ test("engagement texts: first-week journey, evening streak nudge, Sunday summary
   const p = localParts("Africa/Cairo", new Date("2026-11-29T08:00:00Z")); // Sunday 10:00 in Cairo (UTC+2)
   assert.deepEqual(p, { date: "2026-11-29", hour: 10, weekday: 0 });
 });
+
+test("owner controls: every AI entry point checks the kill switch before any credit is spent; every admin route requires the admin", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const chef = readFileSync("src/server/chef.ts", "utf8");
+  for (const k of ["generate", "scan", "fridge", "refine", "chat"]) assert.ok(chef.includes(`await assertAiOn("${k}")`), k);
+  const order = (fn: string) => { const i = chef.indexOf(`export async function ${fn}`); return chef.slice(i, i + 4000); };
+  for (const fn of ["coachGenerate", "scanMeal", "fridgeMeals", "refineResult", "chatTurnReply"]) { const b = order(fn); assert.ok(b.indexOf("assertAiOn") > 0 && (b.indexOf("assertAiOn") < b.indexOf("spendCredit") || !b.includes("spendCredit")), `${fn}: pause check comes first`); }
+  const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = `${d}/${n}`; return statSync(p).isDirectory() ? walk(p) : p.endsWith("route.ts") ? [p] : []; });
+  for (const f of walk("src/app/api/admin")) assert.match(readFileSync(f, "utf8"), /requireAdmin/, f);
+  const push = readFileSync("src/server/push.ts", "utf8"), pi = readFileSync("src/server/pi-notify.ts", "utf8");
+  assert.match(push, /notifications_off/); assert.match(pi, /notifications_off/);
+});

@@ -5,6 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { Field, Gate, Notice, PageHeader, PageSkeleton, Sheet, Spinner } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { INGREDIENTS, MEAL_TAGS } from "@/data/ingredients";
+import { ControlPanel, EconomyPanel, ExperimentsPanel, FunnelCard, NotifPerf, ReviewQueue, TodaySummary, UserDetailSheet } from "@/components/AdminTools";
 
 type Ch = { id: string; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null; active: boolean };
 type Meal = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null; time_min: number; calories: number; protein_g: number; why_ar: string; why_en: string; tags: string[]; ingredients: { item: string; qty: string; key?: string }[]; steps: string[]; active: boolean };
@@ -14,7 +15,7 @@ type Stats = { aiByKind: KindCost[]; recent: AiRecent[]; aiCostUsd: number; avgC
 
 function Inner() {
   const { me, tr, toast, errMsg } = useApp();
-  const [tab, setTab] = useState<"stats" | "users" | "monitor" | "challenges" | "meals" | "rotation" | "group" | "notify">("stats");
+  const [tab, setTab] = useState<"stats" | "users" | "monitor" | "challenges" | "meals" | "rotation" | "group" | "notify" | "review" | "control" | "econ" | "experiments">("stats");
   const [stats, setStats] = useState<Stats | null>(null);
   const [chs, setChs] = useState<Ch[]>([]);
   const [meals, setMeals] = useState<Meal[]>([]);
@@ -34,7 +35,8 @@ function Inner() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 py-5">
       <PageHeader title={tr("لوحة الإدارة", "Admin")} sub={tr("أدوات المحتوى والإجماليات وإحصاءات الاستخدام. لا تُعرض ملفات صحية فردية.", "Content tools, totals and usage statistics. No individual health profiles are shown.")} />
-      <div className="flex flex-wrap gap-2">{([["stats", tr("الإجماليات", "Totals")], ["users", tr("المستخدمون", "Users")], ["monitor", tr("المراقبة", "Monitor")], ["challenges", tr("التحديات", "Challenges")], ["meals", tr("الوجبات", "Meals")], ["rotation", tr("وجبات اليوم", "Daily rotation")], ["group", tr("تحدي الأسبوع", "Weekly challenge")], ["notify", tr("الإشعارات", "Notifications")]] as const).map(([k, l]) => (<button key={k} className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>))}</div>
+      <TodaySummary onOpen={(t) => setTab(t)} />
+      <div className="flex flex-wrap gap-2">{([["stats", tr("الإجماليات", "Totals")], ["review", tr("المراجعة", "Review")], ["control", tr("التحكم", "Control")], ["econ", tr("الاقتصاد", "Economy")], ["experiments", tr("التجارب", "Experiments")], ["users", tr("المستخدمون", "Users")], ["monitor", tr("المراقبة", "Monitor")], ["challenges", tr("التحديات", "Challenges")], ["meals", tr("الوجبات", "Meals")], ["rotation", tr("وجبات اليوم", "Daily rotation")], ["group", tr("تحدي الأسبوع", "Weekly challenge")], ["notify", tr("الإشعارات", "Notifications")]] as const).map(([k, l]) => (<button key={k} className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>))}</div>
 
       {tab === "stats" && (
         <>
@@ -56,12 +58,16 @@ function Inner() {
           </section>
         </>
       )}
-      {tab === "users" && <UsersAdmin />}
+      {tab === "users" && <><FunnelCard /><UsersAdmin /></>}
+      {tab === "review" && <ReviewQueue />}
+      {tab === "control" && <ControlPanel />}
+      {tab === "econ" && <EconomyPanel />}
+      {tab === "experiments" && <ExperimentsPanel />}
       {tab === "monitor" && <MonitorAdmin />}
       {tab === "challenges" && <ChallengeAdmin items={chs} onSave={(c) => post("/admin/challenges", c)} busy={busy} />}
       {tab === "meals" && <MealAdmin items={meals} onSave={(m) => post("/admin/meals", m)} busy={busy} />}
       {tab === "rotation" && <Rotation meals={meals} onSave={(b) => post("/admin/rotation", b)} busy={busy} />}
-      {tab === "notify" && <div className="space-y-5"><BroadcastAdmin /><NotifyAdmin /></div>}
+      {tab === "notify" && <div className="space-y-5"><NotifPerf /><BroadcastAdmin /><NotifyAdmin /></div>}
       {tab === "group" && <GroupAdmin chs={chs} onSave={(b) => post("/admin/group", b)} busy={busy} />}
     </div>
   );
@@ -588,6 +594,7 @@ function UsersAdmin() {
   const [r, setR] = useState<Report | null>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"login" | "created" | "days" | "ai" | "pi">("login");
+  const [detail, setDetail] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const load = useCallback((fresh = false) => { api<Report>(`/admin/users${fresh ? "?fresh=1" : ""}`).then(setR).catch((e) => toast(errMsg(e), "err")); }, [toast, errMsg]);
   useEffect(() => { load(); }, [load]);
@@ -671,7 +678,7 @@ function UsersAdmin() {
             return (
               <li key={u.username} className="rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="break-all font-extrabold" dir="ltr">{u.username}</span>
+                  <button type="button" className="break-all font-extrabold underline decoration-dotted underline-offset-4" dir="ltr" onClick={() => setDetail(u.username)}>{u.username}</button>
                   {u.country && <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-bold text-ink-soft" title={u.country}>{countryName(u.country, lang)}</span>}
                   {u.plan_active && <span className="rounded-md bg-brand-100 px-1.5 text-[10px] font-extrabold text-brand-800">{tr("خطة", "Plan")}</span>}
                   {!u.kyc_verified && <span className="rounded-md bg-sun-100 px-1.5 text-[10px] font-bold text-sun-600">no KYC</span>}
@@ -702,6 +709,7 @@ function UsersAdmin() {
         )}
         <p className="muted">{tr("أسماء Pi وتواريخ وعدّادات فقط. لا تُعرض بيانات صحية.", "Pi usernames, dates and counters only. No health data is shown.")}</p>
       </section>
+      <UserDetailSheet username={detail} onClose={() => setDetail(null)} country={(c) => countryName(c, lang)} />
     </div>
   );
 }

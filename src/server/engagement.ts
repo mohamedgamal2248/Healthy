@@ -3,6 +3,7 @@ import { notifyEvent } from "./events";
 import { weekSummary } from "./weekly";
 import { addDays, validTz } from "@/lib/dates";
 import { streakRiskText, weeklyText } from "@/lib/reminder";
+import { inTest } from "./experiments";
 
 /** Local date, hour and weekday (0 = Sunday) of an instant in a time zone. */
 export function localParts(tz: string, now: Date): { date: string; hour: number; weekday: number } {
@@ -44,6 +45,7 @@ export async function runEngagement(now = new Date()): Promise<{ weekly: number;
     for (const { p, l } of evening) {
       const s = by.get(p.username);
       if (!s || s.last_completed_date !== addDays(l.date, -1)) continue; // alive from yesterday and not done today
+      if (!(await inTest(p.username, "risk_nudge"))) continue; // control group of the experiment
       try { await notifyEvent(p.username, `risk_${l.date}`, (lang) => streakRiskText({ streak: s.current_streak, lang }), "/today"); out.risk++; }
       catch (e) { console.error("[engagement] risk", e instanceof Error ? e.message : e); }
     }

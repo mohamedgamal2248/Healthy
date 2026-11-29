@@ -1,3 +1,4 @@
+import { flagOn } from "./flags";
 import * as webpush from "web-push";
 import { db, must } from "./supabase";
 
@@ -17,6 +18,7 @@ export type Sub = { endpoint: string; p256dh: string; auth: string };
 /** Send one notification. Returns "gone" when the browser says the subscription no longer exists. */
 export async function sendPush(sub: Sub, payload: { title: string; body: string }, opts: { urgency?: "normal" | "high"; detail?: { status?: number | string } } = {}): Promise<"ok" | "gone" | "error"> {
   if (!isPushEndpoint(sub.endpoint)) return "gone"; // never POST to a host that is not a browser push service
+  if (await flagOn("notifications_off")) return "error"; // paused by the owner
   try {
     const r = await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 6 * 3600, urgency: opts.urgency ?? "normal" });
     if (opts.detail) opts.detail.status = r.statusCode;

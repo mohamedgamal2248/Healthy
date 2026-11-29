@@ -14,6 +14,7 @@ import { CoachThinking } from "@/components/CoachThinking";
 import { CameraCapture } from "@/components/CameraCapture";
 import { photoQuality, toCompressedDataUrl } from "@/lib/image";
 import { CHAT } from "@/config/pricing";
+import { useGet } from "@/lib/useGet";
 
 type Recipe = { id: string; title: string; content: CoachContent; shared: boolean; duplicate?: boolean };
 type Kind = "recipe" | "workout" | "challenge" | "scan" | "fridge" | "chat";
@@ -111,6 +112,7 @@ function ChefInner() {
   useEffect(() => { api<{ recipes: { id: string; title: string; content: CoachContent }[] }>("/recipes").then((r) => setRecent(r.recipes.slice(0, 3))).catch(() => setRecent([])); }, [recipe]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [chat, chatBusy]);
 
+  const { data: status } = useGet<{ aiPaused: boolean }>("/public/status", () => undefined, { anon: true });
   const accepted = !!me?.profile.disclaimer_accepted_at;
   const total = balances?.total ?? 0;
 
@@ -210,6 +212,7 @@ function ChefInner() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-5">
       <PageHeader title={tr("Healthy AI", "Healthy AI")} sub={tr("وجبات وتمارين وتحديات على مقاسك", "Meals, workouts and challenges made for you")} />
+      {status?.aiPaused && <Notice tone="warn" icon="info">{tr("Healthy AI متوقف مؤقتًا للصيانة. جرّب لاحقًا، ولن يُخصم أي كريدت.", "Healthy AI is paused for maintenance. Please try again later; no credit will be used.")}</Notice>}
       {!accepted && <Notice tone="warn" icon="user"><div className="flex flex-wrap items-center gap-3"><span>{tr("وافق على التنبيه الصحي في ملفك أولًا.", "Accept the health disclaimer in your profile first.")}</span><Link href="/profile" className="btn-primary btn-sm">{tr("افتح الملف", "Open profile")}</Link></div></Notice>}
 
       {!recipe && !busy && <Tabs label={tr("القسم", "Section")} value={view} onChange={setView} tabs={[["new", tr("طلب جديد", "New")], ["mine", tr("نتائجي", "My results")]] as const} />}
