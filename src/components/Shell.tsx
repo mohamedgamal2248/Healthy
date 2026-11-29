@@ -57,9 +57,12 @@ export function Shell({ children }: { children: ReactNode }) {
               {lang === "ar" ? "EN" : "AR"}
             </button>
             {signedIn && (
-              <button className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold uppercase text-white transition active:scale-90 lg:hidden" onClick={() => setMore(true)} aria-label={tr("حسابي", "My account")}>
-                {me!.profile.username.slice(0, 1)}
-              </button>
+              <span className="relative lg:hidden">
+                {me!.balances?.planActive && <span className="pointer-events-none absolute inset-x-0 -top-3 flex items-end justify-center gap-px text-sun-500" aria-hidden><Icon name="sparkles" size={8} /><Icon name="sparkles" size={11} /><Icon name="sparkles" size={8} /></span>}
+                <button className={`flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold uppercase text-white transition active:scale-90 ${me!.balances?.planActive ? "ring-2 ring-sun-500 ring-offset-2 ring-offset-white" : ""}`} onClick={() => setMore(true)} aria-label={tr("حسابي", "My account")}>
+                  {me!.profile.username.slice(0, 1)}
+                </button>
+              </span>
             )}
             {!signedIn && ready && (
               <>

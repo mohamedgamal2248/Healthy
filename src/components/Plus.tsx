@@ -8,9 +8,9 @@ import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 
 /** Small "Plus" mark next to a name in the community lists. */
-export function PlusBadge() {
+export function PlusBadge({ big }: { big?: boolean }) {
   const { tr } = useApp();
-  return <span className="inline-flex items-center gap-0.5 rounded-full bg-sun-50 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-sun-600" title={tr("مشترك Healthy Plus", "Healthy Plus member")}><Icon name="sparkles" size={10} />Plus</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-full bg-sun-50 font-extrabold leading-none text-sun-600 ring-1 ring-sun-200 ${big ? "px-2.5 py-1.5 text-xs" : "px-1.5 py-0.5 text-[10px]"}`} title={tr("مشترك Healthy Plus", "Healthy Plus member")}><Icon name="sparkles" size={big ? 14 : 10} />Plus</span>;
 }
 
 /** Free vs Healthy Plus, side by side. Free accounts that already exist keep everything; the limits are for new accounts. */
