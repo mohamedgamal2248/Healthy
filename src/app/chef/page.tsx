@@ -254,7 +254,7 @@ function ChefInner() {
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-brand-50" aria-hidden="true"><div className="bar-grow h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((day.totals.calories / Math.max(1, day.target)) * 100))}%` }} /></div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button className="btn-soft btn-sm" disabled={remaining === null || remaining < 120 || !accepted || total === 0} onClick={suggestSnack}><Icon name="sparkles" size={16} />{tr("اقترح بالمتبقي", "Suggest from what's left")}</button>
-                  <button className="btn-soft btn-sm" disabled={day.entries.length === 0 || chatBusy || !accepted || total === 0} onClick={reviewDay}><Icon name="chat" size={16} />{tr("قيّم يومي (١ كريدت)", "Review my day (1 credit)")}</button>
+                  <button className="btn-soft btn-sm" disabled={day.entries.length === 0 || chatBusy || !accepted || total === 0} onClick={reviewDay}><Icon name="chat" size={16} />{tr("قيّم يومي", "Review my day")}</button>
                 </div>
               </div>
             ) : null}
@@ -266,7 +266,6 @@ function ChefInner() {
                     <span className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${on ? "scale-110 bg-brand-600 text-white" : "bg-brand-50 text-brand-600"}`}><Icon name={x.icon} size={24} /></span>
                     <span className="text-base font-extrabold leading-tight">{tr(x.ar, x.en)}</span>
                     <span className="text-xs font-semibold leading-snug text-ink-soft">{tr(x.subAr, x.subEn)}</span>
-                    <span className="absolute end-2 top-2 rounded-full bg-sun-50 px-2 py-0.5 text-[10px] font-extrabold text-sun-600">{tr("١ كريدت", "1 credit")}</span>
                   </button>
                 );
               })}
@@ -305,7 +304,7 @@ function ChefInner() {
                     <span className="sr-only">{tr("سؤالك", "Your question")}</span>
                     <textarea className="field !min-h-12 resize-none py-3 leading-snug" rows={2} value={chatText} onChange={(e) => setChatText(e.target.value.slice(0, CHAT.maxUserChars + 40))} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } }} placeholder={tr("اكتب سؤالك هنا…", "Type your question…")} />
                   </label>
-                  <button className="btn-primary !min-h-12 shrink-0" onClick={() => sendChat()} disabled={!chatText.trim() || chatBusy || chatTooLong || !accepted || total === 0} aria-label={tr("إرسال بكريدت واحد", "Send for 1 credit")}>{chatBusy ? <Spinner size={18} /> : <Icon name="send" size={20} />}<span>{tr("١ كريدت", "1 credit")}</span></button>
+                  <button className="btn-primary !min-h-12 shrink-0" onClick={() => sendChat()} disabled={!chatText.trim() || chatBusy || chatTooLong || !accepted || total === 0} aria-label={tr("إرسال", "Send")}>{chatBusy ? <Spinner size={18} /> : <Icon name="send" size={20} />}<span>{tr("إرسال", "Send")}</span></button>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className={`text-xs font-bold tabular-nums ${chatTooLong ? "text-rose-600" : "text-ink-soft"}`} dir="ltr">{chatWords}/{CHAT.maxUserWords} {tr("كلمة", "words")}</span>
@@ -335,10 +334,7 @@ function ChefInner() {
                     <p className="muted">{tr("صوّر الوجبة من فوق وبإضاءة كويسة وخلّي الطبق كله ظاهر. Healthy AI بيقدّر المكونات والسعرات والبروتين.", "Shoot the meal from above in good light with the whole plate visible. Healthy AI estimates ingredients, calories and protein.")}</p>
                   </>
                 )}
-                <Notice tone="warn" icon="bolt">
-                  <b>{tr("التحليل بيخصم ١ كريدت.", "Analysing uses 1 AI request.")}</b>{" "}
-                  {tr(`رصيدك: ${total}. الصورة بتتبعت لمزوّد الذكاء الاصطناعي للتحليل ولا تُحفظ عندنا، والنتيجة تقديرية.`, `Your balance: ${total}. The photo is sent to the AI provider for analysis and is not stored by us. Results are estimates.`)}
-                </Notice>
+                <p className="muted">{tr("الصورة بتتبعت لمزوّد الذكاء الاصطناعي للتحليل ولا تُحفظ عندنا، والنتيجة تقديرية.", "The photo is sent to the AI provider for analysis and is not stored by us. Results are estimates.")}</p>
               </div>
             ) : (
               <>
@@ -384,7 +380,7 @@ function ChefInner() {
             {total === 0 && accepted && <Notice tone="warn" icon="bolt"><div className="flex flex-wrap items-center gap-3"><span>{tr("رصيدك من الكريدت خلص. اكسب ٣ كريدت بتحدي البداية (٧ أيام) أو اشترِ كريدت.", "You're out of AI requests. Earn 3 with the 7-day starter challenge, or get more.")}</span><Link href="/today" className="btn-soft btn-sm">{tr("تحدي البداية", "Starter challenge")}</Link><Link href="/pricing" className="btn-sun btn-sm">{tr("اشترِ كريدت", "Get requests")}</Link></div></Notice>}
             {kind !== "chat" && (
               <>
-                <button className={`btn-primary w-full ${canGenerate ? "breathe" : ""}`} onClick={generate} disabled={!canGenerate}>{busy ? <Spinner /> : <Icon name="sparkles" />}{busy ? tr("Healthy AI بيجهّز طلبك…", "Healthy AI is working on it…") : kind === "scan" ? tr("حلّل الوجبة — 1 كريدت", "Analyse meal — 1 credit") : kind === "fridge" ? tr("اقترح ٣ أفكار — 1 كريدت", "Suggest 3 ideas — 1 credit") : tr("اطلب من Healthy AI — 1 كريدت", "Ask Healthy AI — 1 credit")}</button>
+                <button className={`btn-primary w-full ${canGenerate ? "breathe" : ""}`} onClick={generate} disabled={!canGenerate}>{busy ? <Spinner /> : <Icon name="sparkles" />}{busy ? tr("Healthy AI بيجهّز طلبك…", "Healthy AI is working on it…") : kind === "scan" ? tr("حلّل الوجبة", "Analyse meal") : kind === "fridge" ? tr("اقترح ٣ أفكار", "Suggest 3 ideas") : tr("اطلب من Healthy AI", "Ask Healthy AI")}</button>
                 {!canGenerate && !busy && <p className="muted text-center">{!accepted ? tr("وافق على التنبيه الصحي في ملفك أولًا.", "Accept the health disclaimer in your profile first.") : total === 0 ? tr("رصيدك خلص.", "You're out of credits.") : kind === "scan" ? tr("صوّر وجبتك أولًا.", "Take a photo of your meal first.") : kind === "fridge" ? tr("اكتب المكونات أو صوّرها أولًا.", "List the ingredients or take a photo first.") : tr("اكتب طلبك أولًا (٣ حروف على الأقل).", "Type your request first (at least 3 characters).")}</p>}
               </>
             )}
