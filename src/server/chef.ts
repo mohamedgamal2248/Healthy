@@ -217,7 +217,7 @@ export async function scanMeal(a: Auth, image: unknown, note: unknown, uiLang?: 
   } catch (e) {
     await refundCredit(req.id);
     const failUsage = (e as { usage?: Usage }).usage ?? usage;
-    const reason = e instanceof AiRefused ? "no_food" : e instanceof Error ? e.message.slice(0, 120) : "failed";
+    const reason = e instanceof AiRefused ? e.reason : e instanceof Error ? e.message.slice(0, 120) : "failed";
     must(await db().from("hl_ai_requests").update({ status: "refunded", error: reason, tokens_in: failUsage.tokensIn, tokens_out: failUsage.tokensOut, est_cost_usd: estimateCostUsd(failUsage) }).eq("id", req.id));
     if (e instanceof AiRefused) throw refusal(e.message_ar, e.message_ar);
     if (e instanceof AiNotConfigured) throw E.notConfigured("Healthy AI");
