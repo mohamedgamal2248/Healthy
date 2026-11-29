@@ -3,17 +3,18 @@ import { ok, route } from "@/server/http";
 import { requireCron } from "@/server/cron-auth";
 import { dropSubscription, pushConfigured, sendPush, type Sub } from "@/server/push";
 import { NOTIFY_BATCH, sendPiNotifications, type PiNotification } from "@/server/pi-notify";
-import { expiryText, seedOf, smartReminderText } from "@/lib/reminder";
+import { expiryText, LIFECYCLE_DAYS, lifecycleText, seedOf, smartReminderText } from "@/lib/reminder";
+import { runEngagement } from "@/server/engagement";
 import { processDueBroadcasts } from "@/server/broadcast";
 import { daySnapshots } from "@/server/reminder-context";
-import { addDays } from "@/lib/dates";
+import { addDays, dayDiff } from "@/lib/dates";
 
 export const maxDuration = 120;
 const BATCH = 500;
 const MAX_ROUNDS = 20; // up to 10,000 people per run; later runs pick up the rest
 
 type Claimed = { username: string; pi_uid: string | null; language: string | null; notify_pi: boolean; title: string; body: string };
-type Out = { broadcasts?: number; due: number; pi: { requested: number; delivered: number; errors: number }; push: { devices: number; sent: number; removed: number; failed: number }; expiry: number };
+type Out = { broadcasts?: number; engagement?: { weekly: number; risk: number }; due: number; pi: { requested: number; delivered: number; errors: number }; push: { devices: number; sent: number; removed: number; failed: number }; expiry: number };
 
 /** Send one notification to a person on every channel they allow (Pi Notification Center + their registered browsers). */
 async function deliver(items: Claimed[], out: Out, kind: "reminder" | "expiry") {
@@ -55,8 +56,19 @@ export const GET = route(async (req) => {
     // The text is built from each person's real day (calories and protein left, or "log your first meal"). If that lookup
     // fails the plain challenge reminder still goes out.
     const days = await daySnapshots(rows.map((r) => ({ username: r.username, local_date: r.local_date }))).catch((e) => { console.error("[reminders] day snapshot", e instanceof Error ? e.message : e); return new Map(); });
+    // People in their first week get a line that fits their stage (day 1, 3 and 7 after signing up) instead of the usual reminder.
+    const names = rows.map((r) => r.username);
+    const [created, foodEver] = await Promise.all([
+      db().from("hl_profiles").select("username,created_at").in("username", names),
+      db().from("hl_food_log").select("username").in("username", names).eq("auto", false).limit(5000),
+    ]).catch(() => [null, null] as const);
+    const born = new Map(((created ? must(created) : []) as { username: string; created_at: string }[]).map((x) => [x.username, x.created_at.slice(0, 10)]));
+    const ate = new Set(((foodEver ? must(foodEver) : []) as { username: string }[]).map((x) => x.username));
     await deliver(rows.map((r) => {
       const alive = !!r.last_completed_date && r.last_completed_date >= addDays(r.local_date, -1); // a stale streak number would mislead
+      const since = born.has(r.username) ? dayDiff(r.local_date, born.get(r.username)!) : -1;
+      const life = (LIFECYCLE_DAYS as readonly number[]).includes(since) ? lifecycleText({ day: since, streak: alive ? r.current_streak : 0, hasFood: ate.has(r.username), lang: r.language === "ar" ? "ar" : "en" }) : null;
+      if (life) return { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi, ...life };
       const t = smartReminderText({ streak: alive ? r.current_streak : 0, lang: r.language === "ar" ? "ar" : "en", day: days.get(r.username) ?? null, seed: seedOf(`${r.username}:${r.local_date}`) });
       return { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi, ...t };
     }), out, "reminder");
@@ -73,6 +85,7 @@ export const GET = route(async (req) => {
     }), out, "expiry");
     if (rows.length < BATCH) break;
   }
+  try { out.engagement = await runEngagement(); } catch (e) { console.error("[reminders] engagement", e instanceof Error ? e.message : e); }
   try { out.broadcasts = await processDueBroadcasts(); } catch (e) { console.error("[reminders] broadcasts", e instanceof Error ? e.message : e); }
   return ok(out);
 });

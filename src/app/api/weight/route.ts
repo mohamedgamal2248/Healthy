@@ -3,6 +3,7 @@ import { ok, readJson, route, E } from "@/server/http";
 import { requireUser } from "@/server/auth";
 import { rateLimit } from "@/server/ratelimit";
 import { logWeight } from "@/server/weight";
+import { touchStreakAfter } from "@/server/streak-action";
 import { hasActivePlan } from "@/server/credits";
 import { createPlan } from "@/server/plan";
 
@@ -15,6 +16,7 @@ export const POST = route(async (req) => {
   const parsed = Body.safeParse(await readJson(req));
   if (!parsed.success) throw E.bad("اكتب وزنًا صحيحًا بالكيلوجرام.", "Enter a valid weight in kg.");
   const { official: isOfficial } = await logWeight(a, parsed.data.weight_kg);
+  touchStreakAfter(a); // a weight entry keeps the streak alive
   let planRefreshed = false;
   if (isOfficial) {
     // A new official weight refreshes the plan for the next week (subscribers; free).

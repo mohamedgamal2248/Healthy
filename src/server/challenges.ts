@@ -156,13 +156,12 @@ export async function completeChallenge(a: Auth, userChallengeId: string) {
     after(() => notifyEvent(a.username, `streak_${days}`, (lang) => streakMilestoneText({ days, record, lang })));
   }
   // A friend in an active duo hears that it is their turn (once per duo per day; sent after the response).
-  if (prev.last !== a.today) after(() => notifyDuoPartners(a).catch(() => undefined));
+  after(() => notifyDuoPartners(a).catch(() => undefined)); // once per duo per day (the notice log is the claim)
   // Starter challenge: 7 days in a row earns the AI credits, once (unique ledger index guarantees it).
   let starterReward = false;
   if (next.current >= 7 && a.profile.kyc_verified) starterReward = await grantTrial(a.username);
   // Invite reward: checked once per day (first completion of the day) once the friend has a real streak.
-  const firstToday = prev.last !== a.today;
-  const referralReward = firstToday && next.current >= REFERRAL_MIN_STREAK && a.profile.kyc_verified ? await rewardReferralIfAny(a.username).catch(() => false) : false;
+  const referralReward = next.current >= REFERRAL_MIN_STREAK && a.profile.kyc_verified ? await rewardReferralIfAny(a.username).catch(() => false) : false;
   return { newBadges, starterReward, referralReward };
 }
 

@@ -6,6 +6,7 @@ import { db, must } from "@/server/supabase";
 import { ok, readJson, route, E } from "@/server/http";
 import { requireUser } from "@/server/auth";
 import { rateLimit } from "@/server/ratelimit";
+import { touchStreakAfter } from "@/server/streak-action";
 import { foodDay, recentFoods, resolveEntry, MAX_ENTRIES_PER_DAY } from "@/server/food";
 
 const Manual = z.object({ source: z.literal("manual"), name: z.string().trim().min(1).max(120), calories: z.number().int().min(0).max(5000), protein_g: z.number().min(0).max(500).optional(), carbs_g: z.number().min(0).max(800).optional(), fat_g: z.number().min(0).max(400).optional() });
@@ -43,6 +44,7 @@ export const POST = route(async (req) => {
   // The first meal of a day may be the quick-start step: credit it before answering so the balance is right; later meals do it in the background.
   if (count === 0) await quickstartState(a.username).catch(() => undefined);
   else after(() => quickstartState(a.username).then(() => undefined, () => undefined));
+  touchStreakAfter(a); // logging a meal keeps the streak alive
   return ok(await dayWithRecent(a));
 });
 

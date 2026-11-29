@@ -40,6 +40,8 @@ export const GET = route(async (req) => {
   const ce = must(await db().from("hl_api_client_errors").delete().lt("last_at", cut).select("key")) as unknown[];
   must(await db().from("hl_ai_reports").delete().lt("created_at", new Date(now - 60 * 86400_000).toISOString()));
   must(await db().from("hl_cheers").delete().lt("created_at", new Date(now - 30 * 86400_000).toISOString()));
+  // per-day keys of one-off notices (streak nudge, friend turn / nudge, cheers) are only needed for a couple of weeks
+  for (const like of ["once:risk_%", "once:duo_turn_%", "once:duo_nudge_%", "once:cheer_%"]) must(await db().from("hl_notif_log").delete().like("kind", like).lt("sent_at", new Date(now - 14 * 86400_000).toISOString()));
   const nl = must(await db().from("hl_notif_log").delete().lt("sent_at", new Date(now - 45 * 86400_000).toISOString()).not("kind", "like", "once:%").select("id")) as unknown[];
   out.statsDeleted = st.length + er.length + ce.length + nl.length;
   return ok(out);

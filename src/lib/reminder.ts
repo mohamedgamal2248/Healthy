@@ -1,4 +1,4 @@
-import { arDays } from "./arabic";
+import { arCount, arDays } from "./arabic";
 /** Daily reminder rules (pure, unit-tested). */
 export type ReminderInput = { lastCompletedDate: string | null; today: string; streak: number; lang: "ar" | "en" };
 
@@ -151,4 +151,45 @@ export function duoRenewText({ partner, week, lang }: { partner: string; week: n
   return lang === "ar"
     ? { title: `تحديك مع ${partner} تجدّد`, body: `بدأ أسبوعكما رقم ${week}، وسلسلتكما مستمرة. أنجز تحدي اليوم` }
     : { title: `Your challenge with ${partner} renewed`, body: `Week ${week} has started and your shared streak continues. Finish today's challenge.` };
+}
+
+/** New-person journey: the daily reminder is replaced on day 1, 3 and 7 after signing up by a line that fits where they are. */
+export const LIFECYCLE_DAYS = [1, 3, 7] as const;
+export function lifecycleText({ day, streak, hasFood, lang }: { day: number; streak: number; hasFood: boolean; lang: "ar" | "en" }): { title: string; body: string } | null {
+  const ar = lang === "ar";
+  if (day === 1) return hasFood
+    ? (ar ? { title: "يومك الثاني مع Healthy", body: "وجبة واحدة تسجّلها اليوم تثبّت عادتك. كمّل." } : { title: "Day two with Healthy", body: "One logged meal today builds the habit. Keep going." })
+    : (ar ? { title: "سجّل أول وجبة في ثواني", body: "اختر من الكتالوج أو صوّر طبقك، وشوف فاضلك كام سعرة اليوم." } : { title: "Log your first meal in seconds", body: "Pick from the catalogue or snap your plate and see what is left today." });
+  if (day === 3) return streak >= 2
+    ? (ar ? { title: `سلسلتك ${arDays(streak)}`, body: "ثلاثة أيام من الالتزام. أي فعل صغير اليوم يكمّلها." } : { title: `Your ${streak}-day streak`, body: "Three days in. Any small action today keeps it going." })
+    : (ar ? { title: "ابدأ سلسلتك اليوم", body: "كوب مياه أو وجبة مسجّلة أو تحدٍّ صغير يكفي لتبدأ." } : { title: "Start your streak today", body: "A glass of water, a logged meal or one small challenge is enough." });
+  if (day === 7) return ar
+    ? { title: "أسبوعك الأول مع Healthy", body: "افتح تقدّمي وشوف أسبوعك، وادعُ صديقًا ليكمل معك." }
+    : { title: "Your first week with Healthy", body: "Open My progress to see your week, and invite a friend to join you." };
+  return null;
+}
+
+/** Evening nudge for a streak that is still alive but has nothing done today. Kind wording, no blame. */
+export function streakRiskText({ streak, lang }: { streak: number; lang: "ar" | "en" }): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: `سلسلتك ${arDays(streak)} تنتظرك`, body: "أي فعل صغير يكمّلها: كوب مياه، أو وجبة تسجّلها، أو تحدٍّ واحد." }
+    : { title: `Your ${streak}-day streak is waiting`, body: "Any small action keeps it going: a glass of water, a logged meal or one challenge." };
+}
+
+export type WeekSummary = { activeDays: number; challenges: number; foodDays: number; weightDelta: number | null; towardGoal: boolean; streak: number };
+/** Sunday summary of the week that just ended (numbers only; a weight change is mentioned only when it moves toward the goal). */
+export function weeklyText(w: WeekSummary, lang: "ar" | "en"): { title: string; body: string } {
+  const parts: string[] = [];
+  if (lang === "ar") {
+    parts.push(`${arDays(w.activeDays)} نشاط`);
+    if (w.challenges > 0) parts.push(arCount(w.challenges, ["تحدٍّ واحد", "تحديان", "تحديات", "تحديًا"]));
+    if (w.foodDays > 0) parts.push(`${arDays(w.foodDays)} تسجيل أكل`);
+    if (w.weightDelta !== null && w.towardGoal && Math.abs(w.weightDelta) >= 0.1) parts.push(`الوزن ${w.weightDelta > 0 ? "+" : "-"}${Math.abs(w.weightDelta).toFixed(1)} كجم`);
+    return { title: "أسبوعك مع Healthy", body: parts.join(" · ") };
+  }
+  parts.push(`${w.activeDays} active ${w.activeDays === 1 ? "day" : "days"}`);
+  if (w.challenges > 0) parts.push(`${w.challenges} ${w.challenges === 1 ? "challenge" : "challenges"}`);
+  if (w.foodDays > 0) parts.push(`${w.foodDays} ${w.foodDays === 1 ? "day" : "days"} of food logging`);
+  if (w.weightDelta !== null && w.towardGoal && Math.abs(w.weightDelta) >= 0.1) parts.push(`weight ${w.weightDelta > 0 ? "+" : "-"}${Math.abs(w.weightDelta).toFixed(1)} kg`);
+  return { title: "Your week with Healthy", body: parts.join(" · ") };
 }

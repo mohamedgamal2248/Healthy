@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db, must } from "@/server/supabase";
 import { ok, readJson, route, E } from "@/server/http";
 import { requireUser } from "@/server/auth";
+import { touchStreakAfter } from "@/server/streak-action";
 import { rateLimit } from "@/server/ratelimit";
 
 const Body = z.object({
@@ -24,5 +25,6 @@ export const POST = route(async (req) => {
     fields.water_cups = Math.min(40, (cur?.water_cups ?? 0) + water_add);
   }
   must(await db().from("hl_habit_logs").upsert({ username: a.username, date: a.today, ...fields }, { onConflict: "username,date" }));
+  if ((fields.water_cups ?? 0) > 0 || (fields.steps ?? 0) > 0 || (fields.sleep_hours ?? 0) > 0) touchStreakAfter(a); // a cup of water, steps or sleep keep the streak alive
   return ok({ ok: true, water_cups: fields.water_cups ?? null });
 });

@@ -35,10 +35,36 @@ export function applyCompletion(s: StreakState, today: string): StreakState {
   return { current, longest: Math.max(s.longest, current), last: today, total, freezeUsed: bridged ? today : s.freezeUsed ?? null };
 }
 
+/** A small daily action (a logged meal, a cup of water, a weight, a challenge) keeps the streak alive; only challenges count toward the "total completed" tally. */
+export function applyDailyAction(s: StreakState, today: string): StreakState {
+  return { ...applyCompletion(s, today), total: s.total };
+}
+
+/** Streak levels: a name for where the person is and how far the next one is. No rewards attached: recognition only. */
+export const STREAK_LEVELS = [
+  { at: 0, ar: "بداية", en: "Starter" },
+  { at: 3, ar: "شرارة", en: "Spark" },
+  { at: 7, ar: "أسبوع", en: "Week" },
+  { at: 14, ar: "ثابت", en: "Steady" },
+  { at: 30, ar: "شهر", en: "Month" },
+  { at: 60, ar: "قوي", en: "Strong" },
+  { at: 100, ar: "بطل", en: "Hero" },
+] as const;
+export function streakLevel(current: number) {
+  let i = 0;
+  STREAK_LEVELS.forEach((l, k) => { if (current >= l.at) i = k; });
+  const cur = STREAK_LEVELS[i];
+  const next = STREAK_LEVELS[i + 1] ?? null;
+  return { index: i, ar: cur.ar, en: cur.en, next, toNext: next ? next.at - current : 0, pct: next ? Math.round(((current - cur.at) / (next.at - cur.at)) * 100) : 100 };
+}
+
 export function streakBadges(current: number): string[] {
   const out: string[] = [];
+  if (current >= 3) out.push("streak_3");
   if (current >= 7) out.push("streak_7");
+  if (current >= 14) out.push("streak_14");
   if (current >= 30) out.push("streak_30");
+  if (current >= 60) out.push("streak_60");
   if (current >= 100) out.push("streak_100");
   return out;
 }

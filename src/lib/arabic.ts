@@ -22,3 +22,10 @@ export function arDays(n: number, afterPreposition = false): string {
   if (n === 2) return afterPreposition ? "يومين" : "يومان";
   return n <= 10 ? `${n} أيام` : `${n} يومًا`;
 }
+
+/** Counted noun with correct Arabic grammar: [one, two, few (3-10), many (11+)], e.g. ["تحدٍّ واحد", "تحديان", "تحديات", "تحديًا"]. */
+export function arCount(n: number, forms: [string, string, string, string]): string {
+  if (n === 1) return forms[0];
+  if (n === 2) return forms[1];
+  return `${n} ${n <= 10 ? forms[2] : forms[3]}`;
+}

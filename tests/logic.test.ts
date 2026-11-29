@@ -24,7 +24,7 @@ test("streak: consecutive days grow, same day doesn't, a gap resets and reads 0 
   assert.equal(effectiveStreak(s, "2026-11-05"), 0); // two missed days break it
   s = applyCompletion(s, "2026-11-05");
   assert.equal(s.current, 1); assert.equal(s.longest, 2);
-  assert.deepEqual(streakBadges(30), ["streak_7", "streak_30"]);
+  assert.deepEqual(streakBadges(30), ["streak_3", "streak_7", "streak_14", "streak_30"]);
 });
 
 test("local day rolls over at local midnight in the user's timezone", () => {
@@ -598,7 +598,7 @@ test("invite rewards need a real 3-day streak and are capped at 5", async () => 
   assert.equal(REFERRAL_MIN_STREAK, 3);
   const { readFileSync } = await import("node:fs");
   const ch = readFileSync("src/server/challenges.ts", "utf8");
-  assert.match(ch, /firstToday && next\.current >= REFERRAL_MIN_STREAK/);
+  assert.match(ch, /next\.current >= REFERRAL_MIN_STREAK && a\.profile\.kyc_verified \? await rewardReferralIfAny/);
   assert.doesNotMatch(ch, /next\.total === 1 && a\.profile\.kyc_verified \? await rewardReferralIfAny/);
 });
 
@@ -1273,4 +1273,46 @@ test("duo shared streak: the grace day comes back after a clean week", () => {
   assert.equal(r.graceUsed, true, "a grace day was spent within the last 7 days");
   const S2 = new Set(all.filter((d) => d !== "2026-11-27"));
   assert.equal(sharedStreak("2026-11-20", "2026-12-04", "2026-12-04", S2, S2).streak, 6, "two misses within a week break it");
+});
+
+import { applyDailyAction, streakLevel } from "../src/lib/streak";
+import { pickSurprise, COMMON, RARE } from "../src/data/surprises";
+test("daily action keeps the streak alive without touching the challenge tally; levels and surprises are deterministic", () => {
+  let s = { current: 0, longest: 0, last: null as string | null, total: 0 };
+  s = applyDailyAction(s, "2026-11-01");
+  s = applyDailyAction(s, "2026-11-01");
+  s = applyDailyAction(s, "2026-11-02");
+  assert.equal(s.current, 2); assert.equal(s.total, 0, "only challenges raise the total");
+  assert.equal(applyDailyAction(s, "2026-11-04").current, 3, "one missed day is still bridged by the freeze");
+  const l = streakLevel(10);
+  assert.equal(l.ar, "أسبوع"); assert.equal(l.next?.at, 14); assert.equal(l.toNext, 4);
+  assert.equal(streakLevel(0).ar, "بداية"); assert.equal(streakLevel(120).next, null);
+  assert.deepEqual(pickSurprise(12345), pickSurprise(12345));
+  assert.equal(pickSurprise(20).rarity, "rare"); assert.equal(pickSurprise(21).rarity, "common");
+  const emoji = /\p{Extended_Pictographic}/u;
+  for (const x of [...COMMON, ...RARE]) {
+    assert.ok(x.ar && x.en && !/[\u0600-\u06FF]/.test(x.en) && !emoji.test(x.ar + x.en));
+    assert.ok(!/supplement|medic|cure|dose|مكمل|علاج|دواء|جرعة|كحول|خنزير/i.test(x.ar + x.en), x.en);
+  }
+});
+
+import { lifecycleText, streakRiskText, weeklyText } from "../src/lib/reminder";
+import { localParts } from "../src/server/engagement";
+import { arCount } from "../src/lib/arabic";
+test("engagement texts: first-week journey, evening streak nudge, Sunday summary (no credits mentioned, weight only when it helps)", () => {
+  assert.match(lifecycleText({ day: 1, streak: 0, hasFood: false, lang: "ar" })!.title, /أول وجبة/);
+  assert.match(lifecycleText({ day: 1, streak: 1, hasFood: true, lang: "en" })!.title, /Day two/);
+  assert.match(lifecycleText({ day: 3, streak: 3, hasFood: true, lang: "ar" })!.title, /سلسلتك 3 أيام/);
+  assert.match(lifecycleText({ day: 3, streak: 0, hasFood: false, lang: "en" })!.title, /Start your streak/);
+  assert.ok(lifecycleText({ day: 7, streak: 5, hasFood: true, lang: "ar" }));
+  assert.equal(lifecycleText({ day: 2, streak: 5, hasFood: true, lang: "ar" }), null);
+  assert.match(streakRiskText({ streak: 12, lang: "ar" }).title, /12 يومًا/);
+  const w = weeklyText({ activeDays: 5, challenges: 9, foodDays: 6, weightDelta: -0.4, towardGoal: true, streak: 5 }, "ar");
+  assert.equal(w.body, "5 أيام نشاط · 9 تحديات · 6 أيام تسجيل أكل · الوزن -0.4 كجم");
+  assert.ok(!/كريدت|credit/i.test(w.body + w.title));
+  assert.ok(!/وزن|weight/i.test(weeklyText({ activeDays: 2, challenges: 0, foodDays: 0, weightDelta: 0.6, towardGoal: false, streak: 0 }, "en").body), "a weight move away from the goal is never mentioned");
+  assert.equal(arCount(1, ["تحدٍّ واحد", "تحديان", "تحديات", "تحديًا"]), "تحدٍّ واحد");
+  assert.equal(arCount(12, ["تحدٍّ واحد", "تحديان", "تحديات", "تحديًا"]), "12 تحديًا");
+  const p = localParts("Africa/Cairo", new Date("2026-11-29T08:00:00Z")); // Sunday 10:00 in Cairo (UTC+2)
+  assert.deepEqual(p, { date: "2026-11-29", hour: 10, weekday: 0 });
 });

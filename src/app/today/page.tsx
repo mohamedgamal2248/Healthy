@@ -7,6 +7,7 @@ import { useApp, type Balances } from "@/components/AppProvider";
 import { Gate, Notice, PageSkeleton, Spinner } from "@/components/ui";
 import { CalorieCard, FoodTile, MacroRings, WeekStrip } from "@/components/Rings";
 import { useRouter } from "next/navigation";
+import { SurpriseCard } from "@/components/SurpriseCard";
 import { ChallengeCard, StreakHeader, type ChallengeItem } from "@/components/Challenge";
 import { MealCard } from "@/components/MealCard";
 import { CreditBalance } from "@/components/Domain";
@@ -110,6 +111,8 @@ function TodayInner() {
       {/* 1 · Week strip + streak (falls back to the big streak card if the server is older) */}
       {d.week ? <WeekStrip week={d.week} today={d.date} streak={d.streak.current} frozen={d.streak.frozen} freezeReady={d.streak.freezeReady} /> : <StreakHeader current={d.streak.current} longest={d.streak.longest} total={d.streak.total} doneToday={d.completedToday} frozen={d.streak.frozen} freezeReady={d.streak.freezeReady} />}
 
+      <SurpriseCard />
+
       {/* One next step (profile, then challenges) */}
       <NextStep d={d} />
 
@@ -140,7 +143,7 @@ function TodayInner() {
         <div className="mb-2.5 flex items-end justify-between gap-3">
           <div>
             <h2 id="ch" className="h2">{tr("تحدي اليوم", "Today's challenges")}</h2>
-            <p className="muted">{d.reminder === "morning" && !allDone ? tr("تحدي النهاردة مستنيك", "Today's challenge is waiting for you") : allDone ? tr("أنجزت كل تحديات اليوم. شاطر!", "All of today's challenges are done. Great job!") : tr("نفّذ تحديًا واحدًا على الأقل للحفاظ على سلسلتك", "Complete at least one to keep your streak")}</p>
+            <p className="muted">{d.reminder === "morning" && !allDone ? tr("تحدي النهاردة مستنيك", "Today's challenge is waiting for you") : allDone ? tr("أنجزت كل تحديات اليوم. شاطر!", "All of today's challenges are done. Great job!") : tr("أي فعل صغير يحافظ على سلسلتك: تحدٍّ، أو وجبة تسجّلها، أو كوب مياه", "Any small action keeps your streak: a challenge, a logged meal or a glass of water")}</p>
           </div>
           <span className="rounded-full bg-brand-100 px-3 py-1 text-sm font-extrabold text-brand-800 tabular-nums">{d.completedToday}/{d.challenges.length}</span>
         </div>

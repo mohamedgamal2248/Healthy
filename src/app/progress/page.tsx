@@ -9,6 +9,8 @@ import { BadgeGrid } from "@/components/Challenge";
 import { WeightChart } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
 import { WeeklyCard, weekCycle } from "@/components/WeeklyCard";
+import { streakLevel } from "@/lib/streak";
+import type { WeekSummary } from "@/lib/reminder";
 
 type P = {
   today: string; weights: { weight_kg: number; logged_date: string; is_official: boolean }[]; habitToday: { water_cups: number | null; sleep_hours: number | null; steps: number | null } | null;
@@ -32,6 +34,39 @@ function encouragement(goal: string | null, delta: number | null, days: number, 
 function MiniWeek({ streak, doneToday }: { streak: number; doneToday: boolean }) {
   const c = weekCycle(streak, doneToday);
   return <div className="mt-2 flex justify-center gap-1" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < c.done ? "bg-sun-500" : "bg-line"}`} />)}</div>;
+}
+
+/** The streak level (recognition only: no rewards) with how far the next level is. */
+function LevelCard({ current, longest }: { current: number; longest: number }) {
+  const { tr } = useApp();
+  const l = streakLevel(current);
+  return (
+    <section className="fade-up card !p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-extrabold"><span className="text-sm text-ink-soft">{tr("مستواك", "Your level")}: </span>{tr(l.ar, l.en)}</p>
+        <span className="rounded-full bg-sun-50 px-2.5 py-1 text-xs font-extrabold text-sun-600">{tr(`أطول سلسلة ${longest}`, `Best ${longest}`)}</span>
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-brand-50" role="progressbar" aria-valuenow={l.pct} aria-valuemin={0} aria-valuemax={100}><div className="bar-grow h-full rounded-full bg-sun-500" style={{ width: `${Math.max(4, l.pct)}%` }} /></div>
+      <p className="muted mt-1.5">{l.next ? tr(`${l.toNext} يوم للوصول إلى «${l.next.ar}»`, `${l.toNext} days to reach "${l.next.en}"`) : tr("وصلت لأعلى مستوى. أنت بطل!", "You reached the top level. A true hero!")}</p>
+    </section>
+  );
+}
+
+/** Last 7 days (ending yesterday): the same numbers as the Sunday notice. Hidden until there is something to show. */
+function WeekReport() {
+  const { tr } = useApp();
+  const { data } = useGet<WeekSummary & { start: string; end: string }>("/progress/week", () => undefined);
+  if (!data || data.activeDays === 0) return null;
+  const tiles: [string, string][] = [[`${data.activeDays}/7`, tr("أيام نشاط", "Active days")], [String(data.challenges), tr("تحديات منجزة", "Challenges done")], [`${data.foodDays}/7`, tr("أيام تسجيل أكل", "Days of food logging")]];
+  return (
+    <section className="fade-up card space-y-3 !p-3.5">
+      <h2 className="h2">{tr("تقرير أسبوعك", "Your week")}</h2>
+      <div className="grid grid-cols-3 gap-2 text-center">{tiles.map(([v, l], i) => (
+        <div key={l} style={{ ["--i" as string]: i }} className="fade-up rounded-2xl bg-brand-50 p-2.5"><p className="text-xl font-extrabold tabular-nums">{v}</p><p className="text-[11px] font-bold text-ink-soft">{l}</p></div>
+      ))}</div>
+      {data.weightDelta !== null && data.towardGoal && Math.abs(data.weightDelta) >= 0.1 && <p className="rounded-xl bg-brand-50 px-3 py-2 text-center text-sm font-bold text-brand-800">{tr(`وزنك تغيّر ${data.weightDelta > 0 ? "+" : "-"}${Math.abs(data.weightDelta).toFixed(1)} كجم هذا الأسبوع. كمّل كده.`, `Your weight moved ${data.weightDelta > 0 ? "+" : "-"}${Math.abs(data.weightDelta).toFixed(1)} kg this week. Keep going.`)}</p>}
+    </section>
+  );
 }
 
 function Inner() {
@@ -95,6 +130,8 @@ function Inner() {
         </div>
       </div>
 
+      <LevelCard current={d.streak.current} longest={d.streak.longest} />
+      <WeekReport />
       <WeeklyCard streak={d.streak.current} doneToday={(d.weekDays ?? []).includes(d.today)} />
 
       <section id="weight" className="card scroll-mt-24 space-y-3">
