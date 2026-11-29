@@ -672,7 +672,7 @@ function UsersAdmin() {
               <li key={u.username} className="rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="break-all font-extrabold" dir="ltr">{u.username}</span>
-                  {u.country && <span className="rounded-md bg-brand-50 px-1.5 text-[10px] font-bold text-ink-soft" dir="ltr" title={countryName(u.country, lang)}>{u.country}</span>}
+                  {u.country && <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-bold text-ink-soft" title={u.country}>{countryName(u.country, lang)}</span>}
                   {u.plan_active && <span className="rounded-md bg-brand-100 px-1.5 text-[10px] font-extrabold text-brand-800">{tr("خطة", "Plan")}</span>}
                   {!u.kyc_verified && <span className="rounded-md bg-sun-100 px-1.5 text-[10px] font-bold text-sun-600">no KYC</span>}
                   {u.deleted && <span className="rounded-md bg-rose-100 px-1.5 text-[10px] font-bold text-rose-600">{tr("محذوف", "deleted")}</span>}
