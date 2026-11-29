@@ -39,6 +39,7 @@ export const GET = route(async (req) => {
   const er = must(await db().from("hl_api_errors").delete().lt("last_at", cut).select("key")) as unknown[];
   const ce = must(await db().from("hl_api_client_errors").delete().lt("last_at", cut).select("key")) as unknown[];
   must(await db().from("hl_ai_reports").delete().lt("created_at", new Date(now - 60 * 86400_000).toISOString()));
+  must(await db().from("hl_cheers").delete().lt("created_at", new Date(now - 30 * 86400_000).toISOString()));
   const nl = must(await db().from("hl_notif_log").delete().lt("sent_at", new Date(now - 45 * 86400_000).toISOString()).not("kind", "like", "once:%").select("id")) as unknown[];
   out.statsDeleted = st.length + er.length + ce.length + nl.length;
   return ok(out);

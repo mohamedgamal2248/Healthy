@@ -1250,3 +1250,17 @@ test("Arabic notifications: RTL embedding, Arabic digits and correct day grammar
   assert.equal(arDays(1), "يوم"); assert.equal(arDays(2), "يومان"); assert.equal(arDays(2, true), "يومين");
   assert.equal(arDays(7), "7 أيام"); assert.equal(arDays(14), "14 يومًا");
 });
+
+import { sharedStreak } from "../src/lib/duo-streak";
+test("duo shared streak: both finish, today stays open, one grace day is forgiven, a second miss breaks it", () => {
+  const S = (...d: string[]) => new Set(d);
+  assert.deepEqual(sharedStreak("2026-11-23", "2026-11-25", "2026-11-25", S("2026-11-23", "2026-11-24", "2026-11-25"), S("2026-11-23", "2026-11-24", "2026-11-25")), { streak: 3, graceUsed: false });
+  // today not finished by one of them yet: the earlier days still count
+  assert.equal(sharedStreak("2026-11-23", "2026-11-25", "2026-11-25", S("2026-11-23", "2026-11-24"), S("2026-11-23", "2026-11-24")).streak, 2);
+  // one missed day in the middle is forgiven (grace used)
+  assert.deepEqual(sharedStreak("2026-11-23", "2026-11-26", "2026-11-26", S("2026-11-23", "2026-11-25", "2026-11-26"), S("2026-11-23", "2026-11-25", "2026-11-26")), { streak: 3, graceUsed: true });
+  // two missed days break it
+  assert.equal(sharedStreak("2026-11-23", "2026-11-27", "2026-11-27", S("2026-11-23", "2026-11-27"), S("2026-11-23", "2026-11-27")).streak, 1);
+  // nobody finished anything
+  assert.deepEqual(sharedStreak("2026-11-23", "2026-11-24", "2026-11-24", S(), S()), { streak: 0, graceUsed: false });
+});

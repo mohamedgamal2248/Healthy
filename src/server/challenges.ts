@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { dailyWaterCups } from "@/lib/nutrition";
 import { STREAK_MILESTONES, streakMilestoneText } from "@/lib/reminder";
+import { notifyDuoPartners } from "./duo";
 import { notifyEvent } from "./events";
 import { db, must } from "./supabase";
 import { ensureSeeded } from "./seed";
@@ -154,6 +155,8 @@ export async function completeChallenge(a: Auth, userChallengeId: string) {
     const days = next.current, record = prev.longest < next.current;
     after(() => notifyEvent(a.username, `streak_${days}`, (lang) => streakMilestoneText({ days, record, lang })));
   }
+  // A friend in an active duo hears that it is their turn (once per duo per day; sent after the response).
+  if (prev.last !== a.today) after(() => notifyDuoPartners(a).catch(() => undefined));
   // Starter challenge: 7 days in a row earns the AI credits, once (unique ledger index guarantees it).
   let starterReward = false;
   if (next.current >= 7 && a.profile.kyc_verified) starterReward = await grantTrial(a.username);

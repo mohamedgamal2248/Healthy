@@ -126,3 +126,22 @@ export function groupFinishText({ lang }: { lang: "ar" | "en" }): { title: strin
     ? { title: "أنهيت تحدي الأسبوع", body: "٧ أيام كاملة مع المجتمع، وحصلت على شارة المنهي" }
     : { title: "You finished the weekly challenge", body: "7 full days with the community. You earned the finisher badge." };
 }
+
+/** A friend or fellow Pioneer cheered the person's day. */
+export function cheerText({ from, lang }: { from: string; lang: "ar" | "en" }): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: `${from} شجّعك`, body: "تشجيع على التزامك اليوم، كمّل بنفس الحماس" }
+    : { title: `${from} cheered you on`, body: "Encouragement for your effort today. Keep it up." };
+}
+/** The duo partner finished today's challenge and the person has not yet. */
+export function duoTurnText({ partner, lang }: { partner: string; lang: "ar" | "en" }): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: `${partner} أنجز تحدي اليوم`, body: "دورك الآن، تحدٍّ واحد صغير يكمل سلسلتكما" }
+    : { title: `${partner} finished today's challenge`, body: "Your turn: one small challenge keeps your shared streak going." };
+}
+/** A friendly one-tap reminder from the duo partner. */
+export function duoNudgeText({ partner, lang }: { partner: string; lang: "ar" | "en" }): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: `${partner} ينتظرك`, body: "تذكير لطيف: أنجز تحدي اليوم وكمّلوا سلسلتكما معًا" }
+    : { title: `${partner} is waiting for you`, body: "A friendly nudge: finish today's challenge and keep your shared streak." };
+}

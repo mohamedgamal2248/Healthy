@@ -3,6 +3,9 @@ import { db, must } from "./supabase";
 import { E } from "./http";
 import type { Auth } from "./auth";
 import { addDays } from "@/lib/dates";
+import { sharedStreak } from "@/lib/duo-streak";
+import { duoNudgeText, duoTurnText } from "@/lib/reminder";
+import { notifyEvent } from "./events";
 
 export const DUO_DAYS = 7;
 const INVITE_VALID_DAYS = 7;
@@ -36,12 +39,12 @@ export async function joinDuo(a: Auth, rawCode: string): Promise<{ joined: boole
   return { joined: true };
 }
 
-async function daysDone(username: string, from: string, to: string): Promise<number> {
+async function doneDates(username: string, from: string, to: string): Promise<Set<string>> {
   const rows = must(await db().from("hl_user_challenges").select("date").eq("username", username).eq("status", "completed").gte("date", from).lte("date", to)) as { date: string }[];
-  return new Set(rows.map((r) => r.date)).size;
+  return new Set(rows.map((r) => r.date));
 }
 
-/** My duos from the last two weeks with both sides' day counts (names and counts only: no health data). */
+/** My duos from the last two weeks with both sides' day counts, the shared streak and today's status (names and counts only: no health data). */
 export async function listDuos(a: Auth) {
   const since = new Date(Date.now() - 14 * 86400_000).toISOString();
   const rows = must(await db().from("hl_duos").select("*").or(`inviter.eq.${a.username},invitee.eq.${a.username}`).gte("created_at", since).order("created_at", { ascending: false }).limit(10)) as Duo[];
@@ -50,8 +53,43 @@ export async function listDuos(a: Auth) {
     const partner = d.inviter === a.username ? d.invitee : d.inviter;
     const end = addDays(d.start_date, DUO_DAYS - 1);
     const to = a.today < end ? a.today : end;
-    const [mine, theirs] = await Promise.all([daysDone(a.username, d.start_date, to), partner ? daysDone(partner, d.start_date, to) : Promise.resolve(0)]);
-    out.push({ id: d.id, code: partner ? undefined : d.code, partner, startDate: d.start_date, endDate: end, finished: a.today > end, mine, theirs, total: DUO_DAYS });
+    const [mine, theirs] = await Promise.all([doneDates(a.username, d.start_date, to), partner ? doneDates(partner, d.start_date, to) : Promise.resolve(new Set<string>())]);
+    const sh = partner ? sharedStreak(d.start_date, to, a.today, mine, theirs) : { streak: 0, graceUsed: false };
+    const ageDays = Math.floor((Date.now() - new Date(d.created_at).getTime()) / 86400_000);
+    out.push({
+      id: d.id, code: partner ? undefined : d.code, partner, startDate: d.start_date, endDate: end, finished: a.today > end, mine: mine.size, theirs: theirs.size, total: DUO_DAYS,
+      sharedStreak: sh.streak, graceUsed: sh.graceUsed, meDoneToday: mine.has(a.today), partnerDoneToday: theirs.has(a.today),
+      expiresInDays: partner ? null : Math.max(0, INVITE_VALID_DAYS - ageDays),
+    });
   }
   return out;
+}
+
+/** The partner of one of MY active duos (null when it is not mine, has no partner yet or is over). */
+async function activePartner(a: Auth, duoId: string): Promise<string | null> {
+  const d = must(await db().from("hl_duos").select("*").eq("id", duoId).maybeSingle()) as Duo | null;
+  if (!d || (d.inviter !== a.username && d.invitee !== a.username)) return null;
+  const partner = d.inviter === a.username ? d.invitee : d.inviter;
+  if (!partner || a.today > addDays(d.start_date, DUO_DAYS - 1)) return null;
+  return partner;
+}
+
+/** One-tap friendly reminder to the partner (at most one per duo per day: the notice log is the claim). */
+export async function nudgePartner(a: Auth, duoId: string): Promise<void> {
+  const partner = await activePartner(a, duoId);
+  if (!partner) throw E.notFound();
+  const done = await doneDates(partner, a.today, a.today);
+  if (done.has(a.today)) throw E.bad("صديقك أنجز تحدي اليوم بالفعل.", "Your friend already finished today's challenge.");
+  await notifyEvent(partner, `duo_nudge_${duoId}_${a.today}`, (lang) => duoNudgeText({ partner: `@${a.username}`, lang }), "/today");
+}
+
+/** After a challenge is finished: tell each active duo partner who has not finished yet that it is their turn (once per duo per day). */
+export async function notifyDuoPartners(a: Auth): Promise<void> {
+  const rows = must(await db().from("hl_duos").select("*").or(`inviter.eq.${a.username},invitee.eq.${a.username}`).lte("start_date", a.today).gte("start_date", addDays(a.today, -(DUO_DAYS - 1))).limit(5)) as Duo[];
+  for (const d of rows) {
+    const partner = d.inviter === a.username ? d.invitee : d.inviter;
+    if (!partner) continue;
+    if ((await doneDates(partner, a.today, a.today)).has(a.today)) continue;
+    await notifyEvent(partner, `duo_turn_${d.id}_${a.today}`, (lang) => duoTurnText({ partner: `@${a.username}`, lang }), "/today");
+  }
 }
