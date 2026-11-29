@@ -67,9 +67,11 @@ export function CreditBalance({ b, className = "" }: { b: Balances | null; class
         </ul>
       </div>
       <p className="mt-3 text-xs font-semibold text-ink-soft">
-        {b.planActive && date
-          ? tr(`طلبات الخطة تنتهي مع الخطة في ${date}، وطلبات الباقات لا تنتهي.`, `Plan requests expire with the plan on ${date}; pack requests never expire.`)
-          : tr("طلبات الباقات لا تنتهي، وطلبات الخطة الشهرية تنتهي بانتهائها.", "Pack requests never expire; monthly-plan requests expire with the plan.")}
+        {b.plusTrial && date
+          ? tr(`تجربة Healthy Plus مجانية حتى ${date}. بعدها تعود لحسابك المجاني ولا تفقد شيئًا من بياناتك.`, `Your free Healthy Plus trial runs until ${date}. After that you go back to the free account and keep all your data.`)
+          : b.planActive && date
+          ? tr(`طلبات Plus تنتهي مع الاشتراك في ${date}، وطلبات الباقات لا تنتهي.`, `Plus requests expire with the subscription on ${date}; pack requests never expire.`)
+          : tr("طلبات الباقات لا تنتهي، وطلبات Healthy Plus تنتهي بانتهائها.", "Pack requests never expire; Healthy Plus requests expire with the subscription.")}
       </p>
     </div>
   );
@@ -301,25 +303,33 @@ export function RecipeView({ content, actions }: { content: RecipeContent; actio
 type PriceItem = { key: "plan_monthly" | "pack_small" | "pack_large"; kind: "plan" | "pack"; pricePi: number; usd?: number; credits: number; days: number };
 
 export const ITEM_COPY = {
-  plan_monthly: { ar: "الخطة الشهرية", en: "Monthly plan", icon: "sparkles" },
+  plan_monthly: { ar: "Healthy Plus", en: "Healthy Plus", icon: "sparkles" },
   pack_small: { ar: "باقة كريدت صغيرة", en: "Small credit pack", icon: "bolt" },
   pack_large: { ar: "باقة كريدت كبيرة", en: "Large credit pack", icon: "bolt" },
 } as const;
 
 export function itemBenefits(i: PriceItem, tr: (a: string, e: string) => string): string[] {
   return i.kind === "plan"
-    ? [tr(`${i.credits} طلب AI شهريًا (وجبات، تمارين، تحديات)`, `${i.credits} AI requests per month (meals, workouts, challenges)`), tr("نظام غذائي شخصي يتجدد كل أسبوع", "Personal diet plan refreshed weekly"), tr("تقرير أسبوعي مفصّل", "Weekly report"), tr(`صالحة ${i.days} يومًا من تاريخ الدفع`, `Valid ${i.days} days from payment`)]
+    ? [tr(`${i.credits} طلب AI شهريًا (وجبات، تمارين، تحديات)`, `${i.credits} AI requests per month (meals, workouts, challenges)`), tr("نظام غذائي شخصي وقائمة تسوق يتجددان كل أسبوع", "Personal diet plan and shopping list, refreshed weekly"), tr("تقرير أسبوعي مع ملخص Healthy AI", "Weekly report with a Healthy AI summary"), tr("إحصائيات ٣٠/٩٠ يومًا وتصدير بياناتك وشارة Plus", "30/90-day insights, data export and the Plus badge"), tr(`صالحة ${i.days} يومًا من تاريخ الدفع`, `Valid ${i.days} days from payment`)]
     : [tr(`${i.credits} طلب AI (وجبات، تمارين، تحديات)`, `${i.credits} AI requests (meals, workouts, challenges)`), i.key === "pack_large" ? tr("بدون تاريخ انتهاء، وسعر الطلب أرخص من الباقة الصغيرة", "Never expires, and each request costs less than in the small pack") : tr("بدون تاريخ انتهاء", "Never expires"), tr("كل طلب جديد = ١ كريدت", "Each new request = 1 credit")];
 }
 
 /** Pi payment sheet for plan and pack purchases (U2A only). The server verifies before granting anything. */
-export function PaySheet({ item: itemIn, onClose, onPaid }: { item: PriceItem | null; onClose: () => void; onPaid: () => void }) {
+export function PaySheet({ item: itemIn, onClose, onPaid, onSwitch }: { item: PriceItem | null; onClose: () => void; onPaid: () => void; onSwitch?: (i: PriceItem) => void }) {
   const { tr, me, toast } = useApp();
   const [fresh, setFresh] = useState<PriceItem | null>(null);
+  const [plusItem, setPlusItem] = useState<PriceItem | null>(null); // offered when this is the second pack within 30 days
   useEffect(() => {
-    setFresh(null);
+    setFresh(null); setPlusItem(null);
     if (!itemIn) return;
-    api<{ items: PriceItem[] }>("/pricing?fresh=1").then((r) => setFresh(r.items.find((x) => x.key === itemIn.key) ?? null)).catch(() => {});
+    api<{ items: PriceItem[] }>("/pricing?fresh=1").then(async (r) => {
+      setFresh(r.items.find((x) => x.key === itemIn.key) ?? null);
+      if (itemIn.kind !== "pack" || !onSwitch) return;
+      const w = await api<{ purchases: { kind: string; status: string; completed_at: string | null }[]; balances: { planActive: boolean } }>("/wallet").catch(() => null);
+      const recent = w?.purchases.some((p) => p.kind === "pack" && p.status === "completed" && p.completed_at && Date.now() - new Date(p.completed_at).getTime() < 30 * 86400_000);
+      if (recent && !w?.balances.planActive) setPlusItem(r.items.find((x) => x.key === "plan_monthly") ?? null);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemIn]);
   const item = fresh ?? itemIn;
   const [busy, setBusy] = useState(false);
@@ -357,6 +367,12 @@ export function PaySheet({ item: itemIn, onClose, onPaid }: { item: PriceItem | 
         <ul className="space-y-1.5 text-sm font-semibold">
           {itemBenefits(item, tr).map((b) => (<li key={b} className="flex items-center gap-2"><Icon name="check" size={16} className="text-brand-600" />{b}</li>))}
         </ul>
+        {plusItem && onSwitch && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-sun-200 bg-sun-50 p-3 text-sm font-bold">
+            <span className="min-w-0 flex-1">{tr(`اشتريت باقة خلال آخر ٣٠ يومًا. Healthy Plus بـ ${plusItem.pricePi} Pi يعطيك ${plusItem.credits} طلبًا، ومعها الخطة الأسبوعية والتقرير والإحصائيات.`, `You bought a pack in the last 30 days. Healthy Plus at ${plusItem.pricePi} Pi gives ${plusItem.credits} requests, plus the weekly plan, report and insights.`)}</span>
+            <button className="btn-sun btn-sm" onClick={() => onSwitch(plusItem)}>{tr("اختر Plus", "Choose Plus")}</button>
+          </div>
+        )}
         {msg && <Notice tone="bad">{msg}</Notice>}
         {inPiContext() ? (
           <button className="btn-primary w-full" onClick={pay} disabled={busy}>

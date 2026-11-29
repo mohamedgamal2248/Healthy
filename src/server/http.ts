@@ -17,9 +17,9 @@ export const E = {
   notFound: () => new HttpError(404, "not_found", "غير موجود.", "Not found."),
   bad: (ar = "بيانات غير صالحة.", en = "Invalid input.") => new HttpError(400, "bad_request", ar, en),
   noCredits: () =>
-    new HttpError(402, "no_credits", "رصيدك من الكريدت انتهى. اشترك في الخطة الشهرية أو اشترِ باقة كريدت.", "You are out of credits. Subscribe to the monthly plan or buy a credit pack."),
+    new HttpError(402, "no_credits", "رصيدك من الكريدت انتهى. اشترك في Healthy Plus أو اشترِ باقة كريدت.", "You are out of credits. Subscribe to Healthy Plus or buy a credit pack."),
   notConfigured: (what = "الخدمة") => new HttpError(503, "not_configured", `${what} غير مُفعّلة حاليًا (الخدمة غير مهيأة).`, "This service is not configured yet."),
-  needPlan: () => new HttpError(402, "plan_required", "هذه الميزة للمشتركين في الخطة الشهرية.", "This feature is for monthly plan subscribers."),
+  needPlan: () => new HttpError(402, "plan_required", "هذه الميزة لمشتركي Healthy Plus.", "This feature is for Healthy Plus subscribers."),
 };
 
 export function ok<T>(data: T, init?: ResponseInit) {

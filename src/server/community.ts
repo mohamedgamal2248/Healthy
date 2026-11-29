@@ -1,5 +1,6 @@
 import { db, must } from "./supabase";
 import { memo } from "./memo";
+import { plusSet } from "./credits";
 import type { Auth } from "./auth";
 import { GROUP_DEFAULTS } from "@/data/challenges";
 import { addDays, dayNumber, hash, weekStart } from "@/lib/dates";
@@ -39,7 +40,9 @@ async function loadLeaderboard(groupId: string) {
   ]);
   const visible = new Set((must(profiles) as { username: string; kyc_verified: boolean; leaderboard_visible: boolean }[]).filter((p) => p.kyc_verified && p.leaderboard_visible).map((p) => p.username));
   const st = new Map((must(streaks) as { username: string; current_streak: number }[]).map((s) => [s.username, s.current_streak]));
-  return members.filter((m) => visible.has(m.username)).slice(0, 50).map((m, i) => ({ rank: i + 1, username: m.username, verified: true, days: m.days_completed, streak: st.get(m.username) ?? 0 }));
+  const shown = members.filter((m) => visible.has(m.username)).slice(0, 50);
+  const plus = await plusSet(shown.map((m) => m.username)).catch(() => new Set<string>());
+  return shown.map((m, i) => ({ rank: i + 1, username: m.username, verified: true, days: m.days_completed, streak: st.get(m.username) ?? 0, plus: plus.has(m.username) }));
 }
 
 /** Authors who are KYC-verified, not deleted and did not hide themselves from community surfaces. */
@@ -95,7 +98,8 @@ export async function teamBoard(groupId: string, me: string) {
 export async function monthlyBoard(today: string) {
   const from = `${today.slice(0, 7)}-01`;
   const rows = await memo(`month:${from}:${today}`, 60_000, async () => must(await db().rpc("hl_month_board", { p_from: from, p_to: today, p_limit: 50 })) as { username: string; days: number }[]);
-  return rows.map((r, i) => ({ rank: i + 1, username: r.username, verified: true, days: Number(r.days), streak: 0 }));
+  const plus = await plusSet(rows.map((r) => r.username)).catch(() => new Set<string>());
+  return rows.map((r, i) => ({ rank: i + 1, username: r.username, verified: true, days: Number(r.days), streak: 0, plus: plus.has(r.username) }));
 }
 
 /** Group-wide counters (shared by everyone, cached 30 s per instance). */

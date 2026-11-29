@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { applyCompletion, effectiveStreak, freezeAvailable, isFrozen, streakBadges, type StreakState } from "../src/lib/streak";
 import { addDays, weekStart, localDate } from "../src/lib/dates";
 import { dailyCalories, clampCalories, weeklyAdjustment } from "../src/lib/nutrition";
@@ -1346,4 +1347,46 @@ test("the quick start card replaces the long profile on Today and unlocks with g
   assert.match(q, /body: \{ goal, age: ageN, accept_disclaimer: true \}/);
   const t = fs.readFileSync("src/app/today/page.tsx", "utf8");
   assert.match(t, /<QuickProfile/); assert.doesNotMatch(t, /Complete your health profile \(1 minute\)/);
+});
+
+import { buildInsights, csvCell, toCsv } from "../src/lib/insights";
+import { FREE_LIMITS, limitsApply } from "../src/config/pricing";
+
+test("Plus insights: weekly averages count only fully logged days, macros add up to 100", () => {
+  const today = "2026-12-10";
+  const food = [
+    { date: "2026-12-10", calories: 1000, protein_g: 50, carbs_g: 120, fat_g: 30 },
+    { date: "2026-12-10", calories: 900, protein_g: 40, carbs_g: 100, fat_g: 30 },
+    { date: "2026-12-09", calories: 200, protein_g: 5, carbs_g: 30, fat_g: 5 }, // a snack, under half the target: not a full day
+    { date: "2026-11-01", calories: 2000, protein_g: 1, carbs_g: 1, fat_g: 1 },  // outside the window
+  ];
+  const r = buildInsights(food, [{ date: "2026-12-10", water_cups: 8, steps: null }], today, 30, 2000);
+  assert.equal(r.daysLogged, 1);
+  assert.equal(r.avgKcal, 1900);
+  assert.equal(r.avgProtein, 90);
+  assert.ok(r.macros && r.macros.p + r.macros.c + r.macros.f === 100);
+  assert.equal(r.weeks.length, 5);
+  assert.equal(r.weeks.at(-1)?.water, 8);
+  assert.equal(buildInsights([], [], today, 90, null).macros, null);
+});
+
+test("CSV export neutralises formulas and quotes", () => {
+  assert.equal(csvCell("=HYPERLINK(1)"), "'=HYPERLINK(1)");
+  assert.equal(csvCell('a,"b"'), '"a,""b"""');
+  assert.equal(toCsv(["a", "b"], [[1, "x"]]), "a,b\n1,x");
+});
+
+test("free limits apply to new accounts only", () => {
+  assert.equal(limitsApply("2026-11-29T10:00:00Z"), false); // existing account: nothing is taken away
+  assert.equal(limitsApply(FREE_LIMITS.since + "T00:00:00Z"), true);
+  assert.equal(limitsApply(undefined), false);
+});
+
+test("Plus surfaces: no credits in the trial, badge in lists, gated endpoints", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  assert.match(read("src/server/challenges.ts"), /grantPlusTrial/);
+  assert.doesNotMatch(read("supabase/migrations/0031_plus_trial.sql"), /hl_credit_ledger \(username, change, balance_kind, reason\)\s+values \(p_user/); // the trial writes no ledger rows
+  for (const f of ["src/app/api/progress/insights/route.ts", "src/app/api/export/route.ts"]) assert.match(read(f), /hasActivePlan[\s\S]*needPlan/);
+  assert.match(read("src/server/community.ts"), /plusSet/);
+  assert.match(read("src/components/Pricing.tsx"), /PlusCompare/);
 });

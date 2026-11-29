@@ -3,6 +3,9 @@ import { ok, readJson, route, E } from "@/server/http";
 import { requireUser } from "@/server/auth";
 import { publicContent } from "@/server/public-content";
 import { rateLimit } from "@/server/ratelimit";
+import { hasActivePlan } from "@/server/credits";
+import { FREE_LIMITS, limitsApply } from "@/config/pricing";
+import { HttpError } from "@/server/http";
 
 export const GET = route(async (req) => {
   const a = await requireUser(req);
@@ -26,6 +29,11 @@ export const POST = route(async (req) => {
   const existing = must(await db().from("hl_favourites").select("source_id").eq("username", a.username).eq("source_type", type).eq("source_id", id).maybeSingle());
   if (existing) must(await db().from("hl_favourites").delete().eq("username", a.username).eq("source_type", type).eq("source_id", id));
   else {
+    // Accounts created from the limits date: a free account keeps 10 favourites, Healthy Plus has no limit. Older accounts are untouched.
+    if (limitsApply(a.profile.created_at) && !(await hasActivePlan(a.username))) {
+      const n = (await db().from("hl_favourites").select("source_id", { count: "exact", head: true }).eq("username", a.username)).count ?? 0;
+      if (n >= FREE_LIMITS.favourites) throw new HttpError(402, "fav_limit", `وصلت لحد ${FREE_LIMITS.favourites} مفضلات في الحساب المجاني. احذف واحدة أو اشترك في Healthy Plus بلا حد.`, `You reached the free limit of ${FREE_LIMITS.favourites} favourites. Remove one, or get Healthy Plus for no limit.`);
+    }
     if (type === "meal") {
       const m = must(await db().from("hl_meals").select("id").eq("id", id).maybeSingle());
       if (!m) throw E.notFound();

@@ -10,10 +10,11 @@ import { WeightChart } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
 import { WeeklyCard, weekCycle } from "@/components/WeeklyCard";
 import { streakLevel } from "@/lib/streak";
+import { PlusInsights } from "@/components/Plus";
 import type { WeekSummary } from "@/lib/reminder";
 
 type P = {
-  today: string; weights: { weight_kg: number; logged_date: string; is_official: boolean }[]; habitToday: { water_cups: number | null; sleep_hours: number | null; steps: number | null } | null;
+  today: string; limited?: boolean; weights: { weight_kg: number; logged_date: string; is_official: boolean }[]; habitToday: { water_cups: number | null; sleep_hours: number | null; steps: number | null } | null;
   habitsWeek: { date: string; water_cups: number | null }[]; weekDays: string[]; streak: { current: number; longest: number; total: number }; badges: { badge_key: string }[]; waterTarget: number;
   goal?: "lose" | "gain" | "maintain" | null; calories?: { avg7: number | null; daysLogged: number; partialDays?: number; target: number | null };
 };
@@ -137,7 +138,7 @@ function Inner() {
       <section id="weight" className="card scroll-mt-24 space-y-3">
         <div className="flex items-center justify-between"><h2 className="h2">{tr("الوزن", "Weight")}</h2>{last && first && pts.length > 1 && <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-extrabold text-brand-800 tabular-nums">{last.kg - first.kg > 0 ? "+" : ""}{(last.kg - first.kg).toFixed(1)} kg</span>}</div>
         <WeightChart points={pts} />
-        <div className="flex justify-center gap-1.5">{([[30, tr("٣٠ يوم", "30 days")], [90, tr("٣ شهور", "3 months")], [365, tr("سنة", "1 year")]] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
+        <div className="flex justify-center gap-1.5">{([[30, tr("٣٠ يوم", "30 days")], [90, tr("٣ شهور", "3 months")], [365, tr("سنة", "1 year")]] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={range === k} onClick={() => (d.limited && k !== 30 ? toast(tr("الحساب المجاني يعرض آخر ٣٠ يومًا. Healthy Plus يعرض سنة كاملة.", "The free account shows the last 30 days. Healthy Plus shows a full year."), "ok") : setRange(k))}>{l}{d.limited && k !== 30 ? " ·" : ""}</button>)}</div>
         {cheer && <p className="rounded-xl bg-brand-50 px-3 py-2 text-center text-sm font-bold text-brand-800">{cheer.text}</p>}
         <div className="space-y-3 rounded-2xl bg-brand-50/60 p-3">
           <label htmlFor="weight-input" className="label !mb-0">{tr("وزنك اليوم", "Your weight today")}</label>
@@ -174,6 +175,8 @@ function Inner() {
         </div>
         <button className="btn-soft w-full" onClick={saveHabits} disabled={busy || (sleep === "" && steps === "")}><Icon name="check" />{tr("حفظ النوم والخطوات", "Save sleep and steps")}</button>
       </section>
+
+      <PlusInsights plus={!!me?.balances?.planActive} />
 
       <section><h2 className="h2 mb-3">{tr("شاراتك", "Your badges")}</h2><BadgeGrid earned={d.badges} /></section>
     </div>

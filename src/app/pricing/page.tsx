@@ -33,12 +33,13 @@ export default function PricingPage() {
       return;
     }
     const it = data.items.find((i) => i.key === handoff.item);
-    if (it && !(it.kind === "plan" && me.balances?.planActive)) setBuy(it);
+    if (it && !(it.kind === "plan" && me.balances?.planActive && !me.balances.plusTrial)) setBuy(it);
     history.replaceState(null, "", handoff.fromOther ? "/pricing?handoff=1" : "/pricing");
     setHandoff(null); // consumed: this effect must never run again for it (a re-set here caused an endless loop)
   }, [handoff, ready, data, me, signIn]);
   const verified = !!me?.profile.kyc_verified;
-  const planActive = !!me?.balances?.planActive;
+  const trialOnly = !!me?.balances?.plusTrial;
+  const planActive = !!me?.balances?.planActive && !trialOnly; // a free trial never blocks buying the plan
   const planLoaded = !!me?.balances; // until the balances arrive we show a neutral placeholder, never "Not active"
   const expiresAt = expires ?? me?.balances?.planExpiresAt ?? null;
 
@@ -51,8 +52,8 @@ export default function PricingPage() {
           {me.balances ? <CreditBalance b={me.balances} /> : verified ? <div className="card h-28 animate-pulse bg-brand-50" aria-label={tr("جارٍ التحميل", "Loading")} /> : null}
           <div className="card flex items-center gap-3">
             <div className="flex-1">
-              <p className="text-sm font-extrabold text-ink-soft">{tr("الخطة الشهرية", "Monthly plan")}</p>
-              {!planLoaded ? <span className="block h-7 w-40 animate-pulse rounded-lg bg-brand-100" aria-label={tr("جارٍ التحميل", "Loading")} /> : <p className="text-lg font-extrabold">{planActive && expiresAt ? tr(`فعّالة حتى ${new Date(expiresAt).toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" })}`, `Active until ${new Date(expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`) : tr("غير مفعّلة", "Not active")}</p>}
+              <p className="text-sm font-extrabold text-ink-soft">{tr("Healthy Plus", "Healthy Plus")}</p>
+              {!planLoaded ? <span className="block h-7 w-40 animate-pulse rounded-lg bg-brand-100" aria-label={tr("جارٍ التحميل", "Loading")} /> : <p className="text-lg font-extrabold">{planActive && expiresAt ? tr(`فعّالة حتى ${new Date(expiresAt).toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" })}`, `Active until ${new Date(expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`) : trialOnly && expiresAt ? tr(`تجربة مجانية حتى ${new Date(expiresAt).toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`, `Free trial until ${new Date(expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`) : tr("غير مفعّلة", "Not active")}</p>}
               {planActive && <p className="muted">{tr("لا يوجد تجديد تلقائي. يفتح زر التجديد عند انتهاء الـ ٣٠ يومًا.", "No auto-renewal. The renew button opens when the 30 days end.")}</p>}
             </div>
           </div>
@@ -70,14 +71,14 @@ export default function PricingPage() {
           lockedKeys={planActive ? ["plan_monthly"] : []}
           lockedNote={() => (expiresAt ? tr(`التجديد متاح بعد ${new Date(expiresAt).toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" })}`, `Renewal opens on ${new Date(expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`) : "")}
           onBuy={(i) => (me ? setBuy(i) : signIn())}
-          buyLabel={(i) => (!me ? tr("سجّل الدخول للشراء", "Sign in to buy") : i.kind === "plan" ? (planActive ? tr("الخطة فعّالة", "Plan active") : expiresAt ? tr("تجديد الخطة", "Renew plan") : tr("اشترك الآن", "Subscribe")) : tr("اشترِ الباقة", "Buy pack"))}
+          buyLabel={(i) => (!me ? tr("سجّل الدخول للشراء", "Sign in to buy") : i.kind === "plan" ? (planActive ? tr("الخطة فعّالة", "Plan active") : expiresAt && !trialOnly ? tr("تجديد الخطة", "Renew plan") : tr("اشترك الآن", "Subscribe")) : tr("اشترِ الباقة", "Buy pack"))}
         />
       )}
       {paid && new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("handoff") === "1" && <div className="mt-4"><Notice tone="ok">{tr("تم الدفع. ارجع إلى المتصفح الذي كنت فيه وسيظهر رصيدك المحدّث تلقائيًا.", "Payment complete. Go back to the browser you came from and your updated balance will appear automatically.")}</Notice></div>}
         </>
       )}
       {tab === "history" && me && <WalletHistory />}
-      <PaySheet item={buy} onClose={() => setBuy(null)} onPaid={() => { setPaid(true); refresh(); api<{ subscription: { expires_at: string } | null }>("/wallet").then((w) => setExpires(w.subscription?.expires_at ?? null)).catch(() => {}); }} />
+      <PaySheet item={buy} onSwitch={setBuy} onClose={() => setBuy(null)} onPaid={() => { setPaid(true); refresh(); api<{ subscription: { expires_at: string } | null }>("/wallet").then((w) => setExpires(w.subscription?.expires_at ?? null)).catch(() => {}); }} />
     </div>
   );
 }

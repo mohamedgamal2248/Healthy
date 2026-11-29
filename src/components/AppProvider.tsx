@@ -8,7 +8,7 @@ import { isAndroidChrome, piBrowserUrl } from "@/lib/pi-handoff";
 import { startPiOAuth } from "@/lib/pi-oauth";
 
 export type Lang = "ar" | "en";
-export type Balances = { plan: number; pack: number; trial: number; total: number; planExpiresAt: string | null; planActive: boolean };
+export type Balances = { plan: number; pack: number; trial: number; total: number; planExpiresAt: string | null; planActive: boolean; plusTrial?: boolean };
 export type Me = {
   profile: {
     username: string; kyc_verified: boolean; age: number | null; sex: "male" | "female" | null; weight_kg: number | null; height_cm: number | null;

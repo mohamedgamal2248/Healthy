@@ -2,6 +2,7 @@
 import { Icon } from "./Icon";
 import { useApp } from "./AppProvider";
 import { ITEM_COPY, itemBenefits } from "./Domain";
+import { PlusCompare } from "./Plus";
 
 export type PriceItem = { key: "plan_monthly" | "pack_small" | "pack_large"; kind: "plan" | "pack"; pricePi: number; usd?: number; credits: number; days: number };
 
@@ -27,8 +28,8 @@ export function PricingGrid({ items, trial, onBuy, buyLabel, locked, lockedKeys 
   const order: PriceItem["key"][] = ["plan_monthly", "pack_small", "pack_large"];
   const sorted = order.map((k) => items.find((i) => i.key === k)).filter(Boolean) as PriceItem[];
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <FreeTierCard trial={trial} />
+    <div className="space-y-5">
+    <div className="grid gap-4 md:grid-cols-3">
       {sorted.map((i) => {
         const copy = ITEM_COPY[i.key];
         const featured = i.key === "plan_monthly";
@@ -52,6 +53,8 @@ export function PricingGrid({ items, trial, onBuy, buyLabel, locked, lockedKeys 
           </div>
         );
       })}
+    </div>
+    <PlusCompare trial={trial} />
     </div>
   );
 }

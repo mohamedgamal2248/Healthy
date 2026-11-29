@@ -5,7 +5,7 @@ import { notifyDuoPartners } from "./duo";
 import { notifyEvent } from "./events";
 import { db, must } from "./supabase";
 import { ensureSeeded } from "./seed";
-import { grantTrial } from "./credits";
+import { grantPlusTrial, grantTrial } from "./credits";
 import { REFERRAL_MIN_STREAK, rewardReferralIfAny } from "./referral";
 import { E } from "./http";
 import type { Auth } from "./auth";
@@ -159,10 +159,14 @@ export async function completeChallenge(a: Auth, userChallengeId: string) {
   after(() => notifyDuoPartners(a).catch(() => undefined)); // once per duo per day (the notice log is the claim)
   // Starter challenge: 7 days in a row earns the AI credits, once (unique ledger index guarantees it).
   let starterReward = false;
-  if (next.current >= 7 && a.profile.kyc_verified) starterReward = await grantTrial(a.username);
+  let plusTrial = false;
+  if (next.current >= 7 && a.profile.kyc_verified) {
+    starterReward = await grantTrial(a.username);
+    if (starterReward) plusTrial = await grantPlusTrial(a.username).catch(() => false); // a few days of Plus to try, no credits
+  }
   // Invite reward: checked once per day (first completion of the day) once the friend has a real streak.
   const referralReward = next.current >= REFERRAL_MIN_STREAK && a.profile.kyc_verified ? await rewardReferralIfAny(a.username).catch(() => false) : false;
-  return { newBadges, starterReward, referralReward };
+  return { newBadges, starterReward, referralReward, plusTrial };
 }
 
 export async function lastActivityDate(username: string): Promise<string | null> {

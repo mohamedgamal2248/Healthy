@@ -224,3 +224,28 @@ test("admin insight functions run and count what they should (today, funnel, not
   const x = (await pg.query<{ r: { key: string; variants: { variant: string; d1: number; d1_elig: number }[] }[] }>("select hl_admin_experiments() r")).rows[0].r.find((y) => y.key === "surprise_card")!;
   assert.equal(x.variants.find((v) => v.variant === "test")!.d1, 1); assert.equal(x.variants.find((v) => v.variant === "control")!.d1, 0);
 });
+
+test("Plus trial: once, no credits, never over a paid plan, and a purchase during it starts today", async () => {
+  const pg = await db();
+  await pg.exec(readFileSync("supabase/migrations/0031_plus_trial.sql", "utf8").replace(/revoke all on [\s\S]*?;/g, ""));
+  const g = async (u: string) => (await pg.query<{ g: boolean }>("select hl_grant_plus_trial($1,3) g", [u])).rows[0].g;
+  assert.equal(await g("alice"), true);
+  assert.equal(await g("alice"), false); // once
+  const b = (await pg.query<{ plan: number; pack: number; trial: number; plan_key: string; plan_expires_at: string }>("select * from hl_credit_balances('alice')")).rows[0];
+  assert.equal(b.plan_key, "plus_trial");
+  assert.equal(b.plan + b.pack + b.trial, 0); // no credits come with the trial
+  const days = (new Date(b.plan_expires_at).getTime() - Date.now()) / 86400_000;
+  assert.ok(days > 2.9 && days < 3.1);
+  // buying the plan during the trial: 30 days from today, not 3 + 30
+  const p = (await pg.query<{ id: string }>("insert into hl_purchases (username,kind,item_key,amount_pi) values ('alice','plan','plan_monthly',3) returning id")).rows[0].id;
+  await pg.query("select hl_complete_purchase($1,'tx',60,30)", [p]);
+  const after = (await pg.query<{ plan: number; plan_key: string; plan_expires_at: string }>("select * from hl_credit_balances('alice')")).rows[0];
+  assert.equal(after.plan, 60);
+  assert.equal(after.plan_key, "plan_monthly");
+  const d2 = (new Date(after.plan_expires_at).getTime() - Date.now()) / 86400_000;
+  assert.ok(d2 > 29.9 && d2 < 30.1, `got ${d2}`);
+  // someone who already paid never gets a trial
+  const p2 = (await pg.query<{ id: string }>("insert into hl_purchases (username,kind,item_key,amount_pi) values ('bob','plan','plan_monthly',3) returning id")).rows[0].id;
+  await pg.query("select hl_complete_purchase($1,'tx2',60,30)", [p2]);
+  assert.equal(await g("bob"), false);
+});

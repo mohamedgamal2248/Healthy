@@ -1,4 +1,5 @@
 "use client";
+import { PlusBadge } from "@/components/Plus";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { PINET_URL } from "@/config/pi";
@@ -19,7 +20,7 @@ type Mine = { joined: boolean; myDays: number; checkedToday: boolean; hidden: bo
 type PR = { id: string; title: string; author: string; calories?: number; protein?: number; likes: number; saves: number };
 /** Below this many members, counts and ranks are hidden: they say little and make a new group look empty. */
 const SMALL_GROUP = 5;
-type Row = { rank: number; username: string; days: number; streak: number };
+type Row = { rank: number; username: string; days: number; streak: number; plus?: boolean };
 type Week = { weekStart: string; weekEnd: string; title_ar: string; title_en: string; groupDays: number; challengeDays: number; team: string; teamWon: boolean | null; cheers: number };
 const teamKeyOf = (u: string) => (["olive", "gold"] as const)[hash(u) % 2];
 type R = PR & { liked: boolean; saved: boolean };
@@ -129,7 +130,7 @@ function Inner() {
                 <li key={r.username} style={{ ["--i" as string]: i }} className={`fade-up relative flex items-center gap-2 overflow-hidden rounded-xl border border-line px-3 py-2 text-sm font-bold ${r.username === me?.profile.username ? "!border-brand-400" : ""}`}>
                   <span className="absolute inset-y-0 start-0 bg-brand-50" style={{ width: `${(r.days / top) * 100}%` }} aria-hidden />
                   <span className="relative w-5 text-xs tabular-nums text-ink-soft">{i + 1}</span>
-                  <bdi dir="ltr" className="relative min-w-0 flex-1 truncate">@{r.username}</bdi>
+                  <bdi dir="ltr" className="relative min-w-0 flex-1 truncate">@{r.username}</bdi>{r.plus && <span className="relative"><PlusBadge /></span>}
                   <span className="relative tabular-nums">{r.days} {tr("يوم", "d")}</span>
                   {r.username !== me?.profile.username && <button className="btn-ghost btn-sm relative !px-2" disabled={cheered.includes(r.username)} onClick={() => cheer(r.username)} aria-label={tr("شجّع", "Cheer")}><Icon name="flame" size={16} className={cheered.includes(r.username) ? "text-sun-500" : ""} /></button>}
                 </li>
@@ -173,7 +174,7 @@ function Inner() {
           <ol className="mt-3 space-y-2">{(btab === "week" ? d.board : d.monthBoard).map((r) => (
             <li key={r.username} className={`card flex items-center gap-3 !p-3 ${r.username === me?.profile.username ? "!border-brand-400 !bg-brand-50" : ""}`}>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-extrabold tabular-nums ${medal[r.rank - 1] ?? "bg-canvas text-ink-soft"}`}>{r.rank}</span>
-              <div className="min-w-0 flex-1"><p className="truncate font-extrabold"><bdi dir="ltr">@{r.username}</bdi></p><div className="mt-0.5 flex items-center gap-2"><VerifiedBadge small />{btab === "week" && <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft"><Icon name="flame" size={13} className="text-sun-500" />{r.streak}</span>}</div></div>
+              <div className="min-w-0 flex-1"><p className="truncate font-extrabold"><bdi dir="ltr">@{r.username}</bdi></p><div className="mt-0.5 flex items-center gap-2"><VerifiedBadge small />{r.plus && <PlusBadge />}{btab === "week" && <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft"><Icon name="flame" size={13} className="text-sun-500" />{r.streak}</span>}</div></div>
               <p className="text-end"><span className="block text-xl font-extrabold tabular-nums">{r.days}</span><span className="text-xs font-bold text-ink-soft">{tr("يوم", "days")}</span></p>
               {r.username !== me?.profile.username && <button className="btn-ghost btn-sm !px-2.5" disabled={cheered.includes(r.username)} onClick={() => cheer(r.username)} aria-label={tr("شجّع", "Cheer")}><Icon name="flame" size={18} className={cheered.includes(r.username) ? "text-sun-500" : ""} /></button>}
             </li>))}</ol>

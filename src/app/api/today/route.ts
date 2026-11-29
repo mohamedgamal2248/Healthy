@@ -15,7 +15,7 @@ type Bundle = {
   streak: { current_streak: number; longest_streak: number; last_completed_date: string | null; total_completed: number; freeze_used_on: string | null } | null;
   badges: { badge_key: string; earned_at: string }[]; favs: string[]; last_habit: string | null; trial: boolean; coach: boolean; done: string[];
   food: Row[]; plan_target: number | null; group_days: number | null; group_joined: boolean;
-  balances: { plan: number; pack: number; trial: number; plan_expires_at: string | null } | null;
+  balances: { plan: number; pack: number; trial: number; plan_expires_at: string | null; plan_key?: string | null } | null;
 };
 
 export const GET = route(async (req) => {

@@ -78,8 +78,9 @@ function TodayInner() {
       streak: first ? { ...d.streak, current: d.streak.current + 1, longest: Math.max(d.streak.longest, d.streak.current + 1), total: d.streak.total + 1 } : { ...d.streak, total: d.streak.total + 1 },
     });
     try {
-      const r = await api<{ newBadges: string[]; starterReward?: boolean; referralReward?: boolean }>("/challenges/complete", { body: { id } });
+      const r = await api<{ newBadges: string[]; starterReward?: boolean; referralReward?: boolean; plusTrial?: boolean }>("/challenges/complete", { body: { id } });
       if (r.referralReward) toast(tr("مكافأة الدعوة: حصلت على طلب AI مجاني", "Invite reward: you earned a free AI request"), "ok");
+      if (r.plusTrial) setTimeout(() => toast(tr("وكمان ٣ أيام Healthy Plus مجانًا: الخطة والتقرير والإحصائيات", "And 3 free days of Healthy Plus: plan, report and insights"), "ok"), 1800);
       if (r.starterReward) toast(tr(`مبروك! كسبت ${d.starter.reward} كريدت لـ Healthy AI`, `Congrats! You earned ${d.starter.reward} AI requests`), "ok");
       r.newBadges.forEach((k) => { const b = BADGES.find((x) => x.key === k); if (b) toast(tr(`شارة جديدة: ${b.ar}`, `New badge: ${b.en}`), "ok"); });
       load();

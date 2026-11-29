@@ -1,4 +1,5 @@
 "use client";
+import { ReportTeaser } from "@/components/Plus";
 import { useCallback, useEffect, useState } from "react";
 import { useGet } from "@/lib/useGet";
 import Link from "next/link";
@@ -60,12 +61,13 @@ function Inner() {
   const [report, setReport] = useState<Report | null>(null);
   const [offer, setOffer] = useState<{ items: PriceItem[]; trialCredits: number } | null>(null);
   const [buy, setBuy] = useState<PriceItem | null>(null);
+  const [teaser, setTeaser] = useState<{ streak: number; challenges_completed: number } | null>(null);
 
   const load = useCallback(async (): Promise<PlanResp | undefined> => {
     try {
       const r = await api<PlanResp>("/plan");
       setD(r);
-      if (!r.subscribed) api<{ items: PriceItem[]; trialCredits: number }>("/pricing").then(setOffer).catch(() => {});
+      if (!r.subscribed) { api<{ items: PriceItem[]; trialCredits: number }>("/pricing").then(setOffer).catch(() => {}); api<{ teaser: { streak: number; challenges_completed: number } | null }>("/plan/report").then((x) => setTeaser(x.teaser)).catch(() => {}); }
       else api<{ reports: { summary: Omit<Report, "tip_ar" | "tip_en"> & { tip_en: string }; tip: string; week_start: string }[] }>("/plan/report").then((x) => { const l = x.reports[0]; if (l) setReport({ ...l.summary, week_start: l.week_start, tip_ar: l.tip, tip_en: l.summary.tip_en }); }).catch(() => {});
       return r;
     } catch (e) { toast(errMsg(e), "err"); return undefined; }
@@ -79,7 +81,7 @@ function Inner() {
     return (
       <div className="mx-auto max-w-3xl space-y-5 py-5">
         <EatTabs />
-        <PageHeader title={tr("نظامي الغذائي", "My diet plan")} sub={tr("للمشتركين في الخطة الشهرية", "For monthly plan subscribers")} />
+        <PageHeader title={tr("نظامي الغذائي", "My diet plan")} sub={tr("لمشتركي Healthy Plus", "For Healthy Plus subscribers")} />
         <div className="card space-y-4 bg-gradient-to-br from-brand-50 to-white">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white"><Icon name="plan" size={30} /></span>
           <h2 className="h2">{tr("خطة أسبوعية مبنية على ملفك الصحي", "A weekly plan built from your own profile")}</h2>
@@ -87,9 +89,10 @@ function Inner() {
             {[tr("سعرات يومية وهدف مياه حسب وزنك وطولك وعمرك وهدفك", "Daily calorie and water targets from your weight, height, age and goal"), tr("فطار وغدا وعشا لـ ٧ أيام من كتالوج الوجبات الرخيصة", "Breakfast, lunch and dinner for 7 days from the budget catalogue"), tr("تتجدد كل أسبوع عند تسجيل وزنك الجديد", "Refreshes every week when you log a new weight"), tr("تقرير أسبوعي بتقدمك ونصيحة عملية", "A weekly report with your progress and a practical tip")].map((b) => (<li key={b} className="flex gap-2"><Icon name="check" size={18} className="mt-1 shrink-0 text-brand-600" />{b}</li>))}
           </ul>
           {plan && <p className="text-2xl font-extrabold">{plan.pricePi} Pi <span className="text-base font-bold text-ink-soft">/ {tr("٣٠ يومًا، دفعة واحدة", "30 days, one payment")}</span></p>}
-          {plan && <button className="btn-primary w-full sm:w-auto" onClick={() => setBuy(plan)} disabled={!me?.profile.kyc_verified}><Icon name="pi" />{tr("اشترك في الخطة الشهرية", "Subscribe to the monthly plan")}</button>}
+          {plan && <button className="btn-primary w-full sm:w-auto" onClick={() => setBuy(plan)} disabled={!me?.profile.kyc_verified}><Icon name="pi" />{tr("اشترك في Healthy Plus", "Subscribe to Healthy Plus")}</button>}
           {!me?.profile.kyc_verified && <Notice tone="warn" icon="shieldCheck">{tr("الاشتراك متاح لحسابات Pi الموثقة (KYC) فقط.", "Subscribing needs a KYC-verified Pi account.")}</Notice>}
         </div>
+        {teaser && <ReportTeaser streak={teaser.streak} challenges={teaser.challenges_completed} />}
         <DisclaimerBanner conditions={me?.profile.conditions} />
         {offer && <PricingGrid items={offer.items} trial={offer.trialCredits} />}
         <PaySheet item={buy} onClose={() => setBuy(null)} onPaid={() => { refresh(); load(); }} />

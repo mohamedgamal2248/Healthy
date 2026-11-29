@@ -6,6 +6,8 @@ import { effectiveStreak } from "@/lib/streak";
 import { addDays } from "@/lib/dates";
 import { dailyWaterCups } from "@/lib/nutrition";
 import { dailyTarget } from "@/server/food";
+import { hasActivePlan } from "@/server/credits";
+import { limitsApply } from "@/config/pricing";
 
 export const GET = route(async (req) => {
   const a = await requireUser(req);
@@ -28,8 +30,10 @@ export const GET = route(async (req) => {
   const perDay = new Map([...allDays].filter(([, kcal]) => kcal >= minFullDay));
   const avgCalories = perDay.size ? Math.round([...perDay.values()].reduce((n, v) => n + v, 0) / perDay.size) : null;
   const hs = must(habits) as { date: string; water_cups: number | null; sleep_hours: number | null; steps: number | null }[];
+  // New free accounts see the last 30 days of the weight chart; Healthy Plus sees the whole year (the data itself is never deleted).
+  const limited = limitsApply(a.profile.created_at) && !(await hasActivePlan(a.username));
   return ok({
-    today: a.today,
+    today: a.today, limited,
     weights: (must(weights) as unknown[]).reverse(),
     goal: a.profile.goal,
     calories: { avg7: avgCalories, daysLogged: perDay.size, partialDays: allDays.size - perDay.size, target },

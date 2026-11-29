@@ -31,6 +31,14 @@ export const PRICING: Record<ItemKey, PricedItem> = {
 
 /** Credits earned once by finishing the 7-day starter challenge (no free credits at sign-up). */
 export const TRIAL_CREDITS = 3;
+/** Days of Healthy Plus (no credits) given once to someone who finishes the 7-day starter challenge. */
+export const PLUS_TRIAL_DAYS = 3;
+/**
+ * Free-account limits, for accounts created on or after this date only (nobody who already has an account loses anything).
+ * Plus removes them. Extra tools for Plus (insights, export) are new features, not taken from anyone.
+ */
+export const FREE_LIMITS = { since: "2026-12-01", favourites: 10, weightDays: 30 } as const;
+export const limitsApply = (createdAt: string | null | undefined) => !!createdAt && createdAt.slice(0, 10) >= FREE_LIMITS.since;
 export const RECIPE_COST = 1;
 export const PLAN_REGENERATE_COST = 1;
 /** Hard nutrition floor for any generated daily plan. */
