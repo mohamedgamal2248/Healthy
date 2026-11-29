@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { callModel, extractJson, AiNotConfigured, timeLeftMs } from "./provider";
-import { outputIsSafe, safeRefusalText } from "./safety";
+import { cleanReply, outputIsSafe, safeRefusalText } from "./safety";
 import { AiRefused, AiUnusable } from "./recipe";
 import { langInstruction, type Lang } from "./lang";
 import { dayLines, prefsLines, type AiPrefs, type DayCtx } from "./context";
@@ -45,10 +45,11 @@ export function parseChatOutput(raw: unknown, lang: Lang): ChatOut {
   const parsed = Out.safeParse(raw);
   if (!parsed.success) throw new AiUnusable("schema");
   const o = parsed.data;
-  if (!o.on_topic) throw new AiRefused(safeRefusalText(o.reply, lang === "en" ? OFFTOPIC_CHAT_EN : OFFTOPIC_CHAT_AR));
+  if (!o.on_topic) throw new AiRefused(safeRefusalText(o.reply, lang === "en" ? OFFTOPIC_CHAT_EN : OFFTOPIC_CHAT_AR), "off_topic");
   if (/[<>`]|https?:|www\.|\|/i.test(o.reply)) throw new AiUnusable("format");
-  if (!outputIsSafe(o.reply)) throw new AiUnusable("unsafe_content");
-  return { reply: limitWords(o.reply, CHAT.maxReplyWords), confidence: o.confidence };
+  const reply = outputIsSafe(o.reply) ? o.reply : cleanReply(o.reply);
+  if (!reply) throw new AiUnusable("unsafe_content");
+  return { reply: limitWords(reply, CHAT.maxReplyWords), confidence: o.confidence };
 }
 
 const RULES = `أنت "مساعد Healthy": مساعد صحي قصير داخل تطبيق Healthy لمستخدمي Pi في مصر. تجيب عن سؤال واحد في كل مرة.

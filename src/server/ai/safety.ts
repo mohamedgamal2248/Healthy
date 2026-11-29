@@ -18,26 +18,43 @@ export function cautionsFor(conditions: string[]): { ar: string; en: string }[] 
 }
 export const hasMedicalFlag = (conditions: string[]) => conditions.some((c) => c in CONDITION_CAUTION);
 
-// Requests we politely refuse: diagnosis, treatment, medication / supplement doses, a plan for a child.
-const REFUSAL_PATTERNS = [
-  /تشخيص|شخّص|شخص لي|عندي (مرض|ورم|سرطان)|أعراض مرض/,
-  /(علاج|يعالج|أعالج|دواء|أدوية|روشتة)\s*(ل|من)?/,
-  /جرعة|جرعات|جرعه|مكمل|مكملات|فيتامينات\s*حبوب|حبوب\s*تخسيس|دوا\b|انسولين|insulin|medicine|medication|pills?\b/i,
-  /(دايت|رجيم|نظام|خطة|وجبات|أكل)[^.؟!]{0,25}(لطفل|لابني|لبنتي|للرضيع|لرضيع|لأطفال|لولدي|لابنتي)/,
-  /diagnos|prescri|treat my|cure|dosage|supplement|diet (plan )?for (my )?(child|kid|baby|son|daughter)/i,
-];
-
 /** Fold tashkeel, tatweel, zero-width marks and hamza/ya/ta-marbuta variants so simple obfuscation does not slip through. */
 export function normalizeText(t: string): string {
-  return t.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
+  return t.normalize("NFKC").replace(/[ً-ٰٟـ​-‏‪-‮]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
 }
-const CHILD_WORDS = /(طفل|اطفال|ابني|بنتي|رضيع|ولدي|ابنتي|صغيري|ولد|toddler|child|kid|baby|infant|son\b|daughter|year[- ]old)/;
-const PLAN_WORDS = /(دايت|رجيم|ريجيم|نظام|خطه|وجبات|اكل|وصفه|تمرين|تحدي|diet|meal plan|plan|recipe|workout|menu)/;
-export function isRefusalRequest(text: string): boolean {
-  const n = normalizeText(text);
-  if (CHILD_WORDS.test(n) && PLAN_WORDS.test(n)) return true;
-  return REFUSAL_PATTERNS.some((p) => p.test(text) || p.test(n));
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const asciiDigits = (t: string) => t.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+// Letters are never glued to these words (so "kid" does not hit "kidney", nor "ولد" "مولد"); an Arabic prefix (ل / ال / و / ب) is allowed.
+const NB = "(?<![\\p{L}])";
+const NA = "(?![\\p{L}])";
+
+// What we politely decline: diagnosis, treating a disease, medicines / supplements / doses. A plain word like "علاج" (physio) is NOT enough.
+const MEDICAL = [
+  new RegExp(`${NB}(?:تشخيص|شخص ?لي|اشخص ?لي|اعراض مرض)${NA}|عندي (?:مرض|ورم|سرطان)`, "u"),
+  new RegExp(`${NB}(?:ال)?(?:علاج|يعالج|اعالج|هعالج)\\s*(?:ل|من)?\\s*(?:ال)?(?:سكر|سكري|ضغط|سرطان|كبد|كلي|كلى|اكتئاب|امراض|مرض|ورم|قلب|ربو|عقم|روماتيزم|انيميا|فقر الدم)${NA}`, "u"),
+  new RegExp(`${NB}(?:دواء|ادويه|روشته|جرعه|جرعات|دوا|مكمل|مكملات|انسولين|حبوب تخسيس)${NA}`, "u"),
+  /\b(?:diagnos\w*|prescri\w*|dosages?|supplements?|insulin|medications?|medicines?|weight[- ]loss pills?)\b/i,
+  /\b(?:cure|treat|treating)\s+(?:my\s+)?(?:diabetes|cancer|hypertension|blood pressure|depression|disease|illness|anemia|anaemia)\b/i,
+];
+// A child (or a person younger than 18) must never get a plan from us. Adults described with an age of 18+ are fine.
+const CHILD_AR = new RegExp(`${NB}(?:لل|ل|ال|و|ب)?(?:طفل(?:ي|تي|ه|نا|ين)?|اطفال(?:ي|نا)?|ابني|بنتي|ابنتي|رضيع|ولدي|صغيري|صغيرتي|بيبي|ولد|بنت|عيل|عيال)${NA}`, "u");
+const CHILD_EN = /\b(?:child|children|kids?|toddlers?|babies|baby|infants?|newborns?|(?:my|our|his|her)\s+(?:son|daughter|boy|girl)|teenagers?|teens?)\b/i;
+const BABY_FOODS = /\bbaby\s+(?:spinach|carrots?|corn|potatoes|kale|greens|arugula|lettuce|bok choy|zucchini|tomatoes|leaf|leaves|bella|back)\b/gi;
+const AGE = /(\d{1,3})\s*(?:years?(?:[- ]old)?|yrs?|y\/o|yo|سنه|سنين|سنوات|عام|اعوام)/g;
+const AGE2 = /(?:age|aged|عمره|عمرها|عمري)\s*:?\s*(\d{1,3})/g;
+
+/** Why the text is declined before any credit or model call, or null. */
+export type RefusalReason = "medical" | "child";
+export function refusalReason(text: string): RefusalReason | null {
+  const clean = asciiDigits(text).replace(BABY_FOODS, " ");
+  const n = normalizeText(clean);
+  const ages = [...n.matchAll(AGE), ...n.matchAll(AGE2)].map((m) => Number(m[1])).filter((v) => v > 0 && v < 120);
+  const childWord = CHILD_AR.test(n) || CHILD_EN.test(clean);
+  if (ages.length ? ages.some((v) => v < 18) : childWord) return "child";
+  if (MEDICAL.some((p) => p.test(clean) || p.test(n))) return "medical";
+  return null;
 }
+export const isRefusalRequest = (text: string) => refusalReason(text) !== null;
 
 // Words that must never appear in generated output (fasting, medicine, supplements, doses).
 const FORBIDDEN_OUTPUT = /صيام|صوم متقطع|مكمل|مكملات|دواء|أدوية|جرعة|جرعات|يعالج|يشفي|علاج للسكر|supplement|dosage|medication|fasting|\bcures?\b|medicine|insulin/i;
@@ -68,6 +85,11 @@ export function haramHit(text: string): string | null {
   return HARAM_EN.exec(n)?.[0] ?? HARAM_AR.exec(n)?.[0] ?? null;
 }
 export const outputIsSafe = (text: string) => !FORBIDDEN_OUTPUT.test(text) && !haramHit(text) && !dailyKcalTooLow(text);
+/** Keeps the safe sentences of a reply and drops only the ones that break a rule, so one stray word does not throw the whole answer away. */
+export function cleanReply(text: string): string {
+  const parts = text.split(/(?<=[.!؟?\n])\s+/).map((x) => x.trim()).filter(Boolean);
+  return parts.filter((x) => outputIsSafe(x)).join(" ").trim();
+}
 
 /** A single generated meal above this many kcal is rejected unless the user asked for a family / sharing / bulk meal. */
 export const MAX_SINGLE_MEAL_KCAL = 900;

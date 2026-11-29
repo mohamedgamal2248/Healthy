@@ -82,3 +82,18 @@ button, a, input, select, textarea { font-family: inherit; }
 @keyframes shimmer { 0% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
 .skeleton { background: linear-gradient(90deg, #e8f3ee 25%, #f4faf7 50%, #e8f3ee 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 1rem; }
 @media (prefers-reduced-motion: reduce) { .pop, .skeleton { animation: none; } }
+/* Gentle motion: staggered fade-up for tiles and cards, a growing bar, soft pop for new chat bubbles. */
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
+.fade-up { animation: fade-up .38s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes bar-grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.bar-grow { transform-origin: left; animation: bar-grow .7s cubic-bezier(.2,.7,.2,1) both; }
+[dir="rtl"] .bar-grow { transform-origin: right; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(6px) scale(.97) } to { opacity: 1; transform: none } }
+.bubble-in { animation: bubble-in .28s ease-out both; }
+@keyframes dots { 0%, 80%, 100% { opacity: .25; transform: translateY(0) } 40% { opacity: 1; transform: translateY(-3px) } }
+.typing-dot { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: var(--color-brand-600); animation: dots 1.1s infinite; }
+.typing-dot:nth-child(2) { animation-delay: .15s } .typing-dot:nth-child(3) { animation-delay: .3s }
+@keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,.35) } 50% { box-shadow: 0 0 0 8px rgba(16,185,129,0) } }
+.breathe { animation: breathe 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fade-up, .bar-grow, .bubble-in, .typing-dot, .breathe { animation: none; } }
+

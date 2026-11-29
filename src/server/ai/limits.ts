@@ -15,7 +15,7 @@ export async function enforceGenerationLimits(username: string): Promise<void> {
   const startOfUtcDay = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z").toISOString();
   const [inflight, failed, global] = await Promise.all([
     db().from("hl_ai_requests").select("id", { count: "exact", head: true }).eq("username", username).eq("status", "pending").gte("created_at", new Date(now - AI_LIMITS.inFlightWindowMs).toISOString()),
-    db().from("hl_ai_requests").select("id", { count: "exact", head: true }).eq("username", username).eq("type", "recipe").in("status", ["refunded", "failed"]).or("error.is.null,error.not.in.(duplicate,no_credits,concurrent)").gte("created_at", hourAgo),
+    db().from("hl_ai_requests").select("id", { count: "exact", head: true }).eq("username", username).eq("type", "recipe").in("status", ["refunded", "failed"]).or("error.is.null,error.not.in.(duplicate,no_credits,concurrent,refused,off_topic,not_food)").gte("created_at", hourAgo),
     db().from("hl_ai_requests").select("id", { count: "exact", head: true }).eq("type", "recipe").or("error.is.null,error.neq.no_credits").gte("created_at", startOfUtcDay),
   ]);
   if ((inflight.count ?? 0) > 0) throw new HttpError(429, "in_flight", "عندك طلب قيد التنفيذ بالفعل. انتظر حتى ينتهي.", "You already have a request running. Please wait for it to finish.");

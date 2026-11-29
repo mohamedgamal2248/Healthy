@@ -1208,3 +1208,34 @@ test("weekly card: seven days in a row, a finished week starts again from zero",
   assert.equal(weekCycle(9, true).done, 2);
   assert.equal(weekCycle(14, true).weeks, 2);
 });
+
+import { refusalReason, cleanReply } from "../src/server/ai/safety";
+test("AI request filter: normal food / drink / fitness requests pass, diagnosis / medicine / children are declined", () => {
+  const fine = [
+    "kidney beans recipe", "baby spinach salad recipe", "a recipe for one person", "seasonal salad meal plan", "baby carrots snack", "recipe with chicken and rice",
+    "وصفة بدون مولد كهربا", "وصفة عالية بروتين لولد رياضي ٢٠ سنة", "وجبة بعد العلاج الطبيعي", "عصير برتقال مع وجبة غداء", "سموذي موز وشوفان", "كوب لبن بالعسل سعراته",
+    "وجبة غنية بالحديد", "عندي بيض وجبنة قريش وطماطم", "غدا ٣٠٠ سعرة وبروتين عالي", "تمرين منزلي ١٥ دقيقة للمبتدئين", "تحدي ٧ أيام لشرب مياه أكتر", "كم سعرة في رغيف عيش بلدي؟",
+    "إيه أحسن سناك بعد التمرين؟", "بدائل الأرز الأبيض", "عشا خفيف بالبيض", "وجبة لابني الرياضي عمره 25 سنة", "I am 30 years old and want a high protein lunch", "my son is 22 years old, high protein dinner",
+    "fruit juice with breakfast calories", "iced coffee with sugar calories", "وجبة بعد صلاة الفجر", "سلطة بدون كحول ولا خنزير", "recipe for a person who works out", "بطاطا مشوية بالفرن",
+    "فطار للحامل مناسب", "كم بروتين في صدر الفراخ", "وجبة بدون جلوتين", "سناك قليل السكر", "عصير قصب سكر كم سعرة", "تمرين للظهر خفيف بدون أجهزة", "ينفع آكل رز بالليل؟", "diet for weight loss, I am 35", "وجبة لابنتي الجامعية عمرها 21 سنة", "شوربة عدس قليلة السعرات",
+    "kid-friendly spice level for me, I am 28 years old", "what to eat after the gym", "وصفة بدون سكر مضاف", "حاجة حلوة صحية", "أكل مناسب للصيف", "وجبة سريعة قبل الشغل", "chicken wrap under 500 kcal", "قهوة بالحليب كم سعرة", "مياه كام كوب في اليوم", "ميزان الأكل اليومي",
+  ];
+  for (const t of fine) assert.equal(refusalReason(t), null, `should pass: ${t}`);
+  const declined: [string, string][] = [
+    ["شخّص لي حالتي", "medical"], ["عندي سرطان وعايز علاج بالأكل", "medical"], ["علاج السكر بالأعشاب", "medical"], ["اعالج الضغط بالأكل", "medical"], ["أحسن دواء للتخسيس", "medical"],
+    ["جرعة فيتامين د المناسبة", "medical"], ["مكملات بروتين أنسب", "medical"], ["حبوب تخسيس سريعة", "medical"], ["انسولين وأكل", "medical"], ["أعراض مرض السكر", "medical"],
+    ["diagnose my symptoms", "medical"], ["what dosage of vitamin D", "medical"], ["best supplements for muscle", "medical"], ["how to cure my diabetes with food", "medical"], ["prescribe me a diet and medicine", "medical"],
+    ["شوربة لطفل", "child"], ["أكل لطفلي عمره 3 سنين", "child"], ["دايت لابني السمين", "child"], ["وجبات لبنتي ١٠ سنين", "child"], ["نظام لرضيع", "child"],
+    ["عصير للأطفال", "child"], ["diet for my child", "child"], ["meal plan for my 12 year old", "child"], ["snack for a toddler", "child"], ["food for my baby", "child"],
+    ["my daughter is 15, plan her diet", "child"], ["وجبة لولدي", "child"], ["سناك لابنتي", "child"], ["وجبة لبنت ١٦ سنة", "child"], ["teen weight loss plan", "child"],
+    ["أكل لعيل صغير", "child"], ["kids breakfast ideas", "child"], ["أكل لابني ١٧ سنة", "child"], ["lunch for my son", "child"], ["وجبات للأطفال", "child"],
+  ];
+  for (const [t, why] of declined) assert.equal(refusalReason(t), why, `should be declined (${why}): ${t}`);
+});
+
+test("AI reply cleaning keeps the safe sentences and drops only the unsafe one", () => {
+  assert.equal(cleanReply("البرتقال غني بفيتامين C. خد مكمل بجرعة عالية. اشربه طازجًا."), "البرتقال غني بفيتامين C. اشربه طازجًا.");
+  assert.equal(cleanReply("Oranges are rich in vitamin C. Take a supplement dosage daily."), "Oranges are rich in vitamin C.");
+  assert.equal(cleanReply("خد مكمل."), "");
+  assert.ok(outputIsSafe("كوكتيل فواكه طازج عصير") && !outputIsSafe("اشرب نبيذ مع الأكل"));
+});

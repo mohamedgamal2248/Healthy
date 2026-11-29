@@ -15,7 +15,7 @@ import { foodDay } from "./food";
 import { addDays } from "@/lib/dates";
 import { createHash } from "node:crypto";
 import { detectLang, asLang } from "./ai/lang";
-import { asksForBulk, cautionsFor, hasMedicalFlag, isRefusalRequest, normalizeText, outputIsSafe, DOCTOR_NOTE_AR, DOCTOR_NOTE_EN, REFUSAL_AR, REFUSAL_EN } from "./ai/safety";
+import { asksForBulk, cautionsFor, hasMedicalFlag, normalizeText, refusalReason, outputIsSafe, DOCTOR_NOTE_AR, DOCTOR_NOTE_EN, REFUSAL_AR, REFUSAL_EN } from "./ai/safety";
 
 export type CoachContent = {
   kind: CoachKind | "scan" | "fridge";
@@ -62,7 +62,15 @@ async function assertSoleInFlight(username: string, requestId: string) {
   }
 }
 
-export const refusal = (ar = REFUSAL_AR, en = REFUSAL_EN) => new HttpError(422, "refused", ar, en);
+export const refusal = (ar = REFUSAL_AR, en = REFUSAL_EN, why?: "child" | "medical") => new HttpError(422, why ? `refused_${why}` : "refused", ar, en);
+/** Throws the right refusal for text that asks for diagnosis / treatment / medicine or a plan for a child. */
+export function refuseIfUnsafeRequest(text: string): void {
+  const why = refusalReason(text);
+  if (why === "child") throw refusal(CHILD_AR_TEXT, CHILD_EN_TEXT, "child");
+  if (why === "medical") throw refusal(REFUSAL_AR, REFUSAL_EN, "medical");
+}
+const CHILD_AR_TEXT = "عذرًا، لا أضع أنظمة غذائية للأطفال أو لمن هم أقل من ١٨ سنة. اسأل طبيب الأطفال أو أخصائي التغذية. لو الشخص بالغ اذكر عمره (مثال: ٢٠ سنة).";
+const CHILD_EN_TEXT = "Sorry, I don't build diets for children or anyone under 18. Please ask a paediatrician or dietitian. If the person is an adult, mention the age (for example: 20 years old).";
 
 export function wrapContent(kind: CoachKind, out: Recipe | Card, conditions: string[]): CoachContent {
   return {
@@ -119,7 +127,7 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
   // Answer in the language the user wrote in (falls back to the app language).
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   if (text.length < 3 || text.length > AI_LIMITS.maxPromptChars) throw E.bad(`اكتب طلبًا قصيرًا (٣ إلى ${AI_LIMITS.maxPromptChars} حرفًا).`, `Keep your request short (3 to ${AI_LIMITS.maxPromptChars} characters).`);
-  if (isRefusalRequest(text)) throw refusal();
+  refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await enforceGenerationLimits(a.username);
 
@@ -164,7 +172,7 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
   } catch (e) {
     await refundCredit(req.id);
     const failUsage = (e as { usage?: Usage }).usage ?? usage;
-    const reason = e instanceof AiRefused ? "refused" : e instanceof AiNotConfigured ? "not_configured" : e instanceof Error ? e.message.slice(0, 120) : "failed";
+    const reason = e instanceof AiRefused ? e.reason : e instanceof AiNotConfigured ? "not_configured" : e instanceof Error ? e.message.slice(0, 120) : "failed";
     must(await db().from("hl_ai_requests").update({ status: "refunded", error: reason, tokens_in: failUsage.tokensIn, tokens_out: failUsage.tokensOut, searches: failUsage.searches, est_cost_usd: estimateCostUsd(failUsage) }).eq("id", req.id));
     if (e instanceof AiRefused) throw refusal(e.message_ar, e.message_ar);
     if (e instanceof AiNotConfigured) throw E.notConfigured("Healthy AI");
@@ -181,7 +189,7 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
 export async function scanMeal(a: Auth, image: unknown, note: unknown, uiLang?: unknown) {
   if (!validImage(image)) throw E.bad("الصورة غير صالحة أو كبيرة جدًا. التقط صورة أخرى (JPEG أو PNG أو WebP).", "The photo is invalid or too large. Take another one (JPEG, PNG or WebP).");
   const text = typeof note === "string" ? note.trim().slice(0, 200) : "";
-  if (text && isRefusalRequest(text)) throw refusal();
+  if (text) refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   await enforceGenerationLimits(a.username);
@@ -228,7 +236,7 @@ export async function fridgeMeals(a: Auth, imageIn: unknown, textIn: unknown, ui
   const image = imageIn == null || imageIn === "" ? null : imageIn;
   if (image !== null && !validImage(image)) throw E.bad("الصورة غير صالحة أو كبيرة جدًا. التقط صورة أخرى (JPEG أو PNG أو WebP).", "The photo is invalid or too large. Take another one (JPEG, PNG or WebP).");
   if (!image && text.length < 3) throw E.bad("صوّر ما عندك أو اكتب المكونات.", "Take a photo of what you have, or list the ingredients.");
-  if (text && isRefusalRequest(text)) throw refusal();
+  if (text) refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   await enforceGenerationLimits(a.username);
@@ -262,7 +270,7 @@ export async function fridgeMeals(a: Auth, imageIn: unknown, textIn: unknown, ui
   } catch (e) {
     await refundCredit(req.id);
     const failUsage = (e as { usage?: Usage }).usage ?? usage;
-    const reason = e instanceof AiRefused ? "refused" : e instanceof Error ? e.message.slice(0, 120) : "failed";
+    const reason = e instanceof AiRefused ? e.reason : e instanceof Error ? e.message.slice(0, 120) : "failed";
     must(await db().from("hl_ai_requests").update({ status: "refunded", error: reason, tokens_in: failUsage.tokensIn, tokens_out: failUsage.tokensOut, est_cost_usd: estimateCostUsd(failUsage) }).eq("id", req.id));
     if (e instanceof AiRefused) throw refusal(e.message_ar, e.message_ar);
     if (e instanceof AiNotConfigured) throw E.notConfigured("Healthy AI");
@@ -358,7 +366,7 @@ export async function chatTurnReply(a: Auth, messagesIn: unknown, uiLang?: unkno
   if (problem === "empty") throw E.bad("اكتب سؤالك.", "Type your question.");
   if (problem) throw E.bad(`الرسالة طويلة. الحد ${CHAT.maxUserWords} كلمة.`, `That message is too long. The limit is ${CHAT.maxUserWords} words.`);
   const text = last.content;
-  if (isRefusalRequest(text)) throw refusal();
+  refuseIfUnsafeRequest(text);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   await enforceGenerationLimits(a.username);
@@ -385,7 +393,7 @@ export async function chatTurnReply(a: Auth, messagesIn: unknown, uiLang?: unkno
   } catch (e) {
     await refundCredit(req.id);
     const failUsage = (e as { usage?: Usage }).usage ?? usage;
-    const reason = e instanceof AiRefused ? "off_topic" : e instanceof Error ? e.message.slice(0, 120) : "failed";
+    const reason = e instanceof AiRefused ? e.reason : e instanceof Error ? e.message.slice(0, 120) : "failed";
     must(await db().from("hl_ai_requests").update({ status: "refunded", error: reason, tokens_in: failUsage.tokensIn, tokens_out: failUsage.tokensOut, est_cost_usd: estimateCostUsd(failUsage) }).eq("id", req.id));
     if (e instanceof AiRefused) throw refusal(e.message_ar, lang === "en" ? e.message_ar : e.message_ar);
     if (e instanceof AiNotConfigured) throw E.notConfigured("Healthy AI");

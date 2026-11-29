@@ -30,3 +30,20 @@ export async function toCompressedDataUrl(source: Blob | HTMLVideoElement, maxSi
   while (out.length > 1_900_000 && q > 0.4) { q -= 0.12; out = canvas.toDataURL("image/jpeg", q); }
   return out;
 }
+
+/** Quick on-device check of a compressed photo: "dark" when it is too dim for a good estimate (saves a wasted request). */
+export async function photoQuality(dataUrl: string): Promise<"ok" | "dark"> {
+  try {
+    const img = new Image();
+    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error("decode")); img.src = dataUrl; });
+    const c = document.createElement("canvas");
+    c.width = 32; c.height = 32;
+    const ctx = c.getContext("2d");
+    if (!ctx) return "ok";
+    ctx.drawImage(img, 0, 0, 32, 32);
+    const px = ctx.getImageData(0, 0, 32, 32).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    return sum / (px.length / 4) < 28 ? "dark" : "ok";
+  } catch { return "ok"; }
+}

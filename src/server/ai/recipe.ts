@@ -20,7 +20,8 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 
 export class AiUnusable extends Error {}
 export class AiRefused extends Error {
-  constructor(public message_ar: string) {
+  /** reason: "refused" (safety rules), "off_topic" (chat outside food / exercise / habits) or "not_food" (photo without food or drink). */
+  constructor(public message_ar: string, public reason: "refused" | "off_topic" | "not_food" = "refused") {
     super("refused");
   }
 }

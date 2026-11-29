@@ -712,6 +712,7 @@ type Monitor = {
   hourly: { hour: string; n: number; e5xx: number; e4xx: number; slow: number; avg_ms: number | null }[];
   errors: { route: string; status: number; message: string; n: number; first_at: string; last_at: string }[];
   client_errors?: { route: string; status: number; code: string; n: number; last_at: string }[];
+  reports?: { id: number; created_at: string; username: string; kind: string; reason: string; text: string }[];
   ai24: { completed: number; refunded: number; failed: number; pending_stuck: number; reasons: { error: string; n: number }[] };
   ai_daily: { day: string; completed: number; refunded: number; failed: number }[];
   money_daily: { day: string; purchases: number; pi: number | string }[];
@@ -726,6 +727,7 @@ const AI_REASON: Record<string, [string, string]> = {
   no_credits: ["لا رصيد", "No credits"],
   concurrent: ["طلبان في نفس الوقت", "Two requests at once"],
   timeout: ["تأخر الرد فرُدّ الكريدت", "The reply was too slow, so the credit was returned"],
+  not_food: ["الصورة بدون أكل أو مشروب واضح: رُدّ الكريدت (مقصود)", "The photo had no clear food or drink: credit returned (by design)"],
 };
 const CODE_MEANING: Record<string, [string, string]> = {
   unauthenticated: ["جلسة منتهية أو غير مسجّل", "Expired session or not signed in"],
@@ -733,6 +735,8 @@ const CODE_MEANING: Record<string, [string, string]> = {
   bad_request: ["بيانات غير صالحة", "Invalid input"],
   rate_limited: ["تجاوز حد التكرار", "Rate limit reached"],
   refused: ["رفض أمان", "Safety refusal"],
+  refused_child: ["طلب لطفل أو لأقل من 18 سنة (مرفوض بقصد)", "A request for a child or under-18 (declined by design)"],
+  refused_medical: ["طلب طبي: تشخيص أو علاج أو دواء أو جرعة (مرفوض بقصد)", "A medical request: diagnosis, treatment, medicine or dose (declined by design)"],
   no_credits: ["لا رصيد", "No credits"],
   kyc_required: ["يحتاج توثيق KYC", "KYC required"],
   in_flight: ["طلب AI آخر يعمل", "Another AI request is running"],
@@ -801,6 +805,17 @@ function MonitorAdmin() {
         <h2 className="h2">{tr("أسباب أخطاء 4xx (آخر 24 ساعة)", "Why requests got 4xx (last 24 h)")}</h2>
         {!m.client_errors || m.client_errors.length === 0 ? <p className="muted">{tr("لا بيانات بعد. تظهر هنا الأسباب لكل مسار من الآن فصاعدًا.", "No data yet. Reasons per route appear here from now on.")}</p> : <ClientErrorGroups items={m.client_errors} />}
         <p className="muted">{tr("401 عادة جلسة منتهية أو زائر غير مسجّل، و429 حد التكرار، و400 بيانات غير صالحة. هذه أخطاء من جهة الطلب وليست أعطال سيرفر.", "401 is usually an expired session or a signed-out visitor, 429 the rate limit, 400 invalid input. These come from the request side, not server faults.")}</p>
+      </section>
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between gap-2"><h2 className="h2">{tr("بلاغات الرفض الخاطئ", "Wrong-refusal reports")}</h2><span className="muted tabular-nums">{m.reports?.length ?? 0}</span></div>
+        {!m.reports || m.reports.length === 0 ? <p className="muted">{tr("لا بلاغات. يظهر هنا ما يضغط عليه المستخدمون بعد أي رفض (\"ده مش صح\").", "No reports yet. Whatever users flag after a refusal (\"this is wrong\") shows up here.")}</p> : (
+          <ul className="space-y-1.5">{m.reports.map((r) => (
+            <li key={r.id} className="rounded-xl border border-line px-3 py-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"><span className="rounded-md bg-sun-100 px-1.5 font-bold text-sun-600" dir="ltr">{r.kind}</span><span className="rounded-md bg-brand-50 px-1.5 font-bold text-ink-soft" dir="ltr">{r.reason}</span><span className="text-ink-soft" dir="ltr">{r.username}</span><span className="ms-auto text-ink-soft" dir="ltr">{ago(r.created_at, tr)}</span></div>
+              {r.text && <p className="mt-1 break-words text-sm font-semibold">{r.text}</p>}
+            </li>
+          ))}</ul>
+        )}
       </section>
       <section className="card space-y-3">
         <h2 className="h2">{tr("أحدث الأخطاء", "Recent errors")}</h2>
