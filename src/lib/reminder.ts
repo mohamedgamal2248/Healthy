@@ -1,3 +1,4 @@
+import { arDays } from "./arabic";
 /** Daily reminder rules (pure, unit-tested). */
 export type ReminderInput = { lastCompletedDate: string | null; today: string; streak: number; lang: "ar" | "en" };
 
@@ -22,15 +23,15 @@ export function reminderText({ streak, lang, seed }: Pick<ReminderInput, "streak
   if (streak > 0 && (STREAK_MILESTONES as readonly number[]).includes(streak + 1)) {
     const n = streak + 1;
     return ar
-      ? { title: `تحدٍّ واحد يوصلك إلى ${n} أيام`, body: `سلسلتك ${streak} يوم. أنجز تحدي اليوم وسجّل رقمًا جديدًا.` }
+      ? { title: `تحدٍّ واحد يوصلك إلى ${arDays(n, true)}`, body: `سلسلتك ${arDays(streak)}. أنجز تحدي اليوم وسجّل رقمًا جديدًا.` }
       : { title: `One challenge to reach ${n} days`, body: `You're on a ${streak}-day streak. Finish today's challenge and hit a new mark.` };
   }
   if (ar) {
     return streak > 0
       ? pick([
-          { title: `سلسلتك ${streak} يوم`, body: "تحدٍّ واحد صغير يحافظ عليها. خدها الآن." },
-          { title: `حافظ على سلسلتك: ${streak} يوم`, body: "دقيقة واحدة وتحدٍّ صغير يكفيان لتكمل اليوم." },
-          { title: "لا تكسر السلسلة", body: `وصلت ${streak} يوم. تحدي اليوم سهل، ابدأ الآن.` },
+          { title: `سلسلتك ${arDays(streak)}`, body: "تحدٍّ واحد صغير يحافظ عليها. خدها الآن." },
+          { title: `حافظ على سلسلتك: ${arDays(streak)}`, body: "دقيقة واحدة وتحدٍّ صغير يكفيان لتكمل اليوم." },
+          { title: "لا تكسر السلسلة", body: `وصلت ${arDays(streak)}. تحدي اليوم سهل، ابدأ الآن.` },
         ], seed)
       : pick([
           { title: "تحدي اليوم في انتظارك", body: "ابدأ بتحدٍّ صغير النهارده، دقيقة واحدة تكفي." },
@@ -109,19 +110,19 @@ export function smartReminderText(i: { streak: number; lang: "ar" | "en"; day: D
 /** Notice for a monthly plan that ends soon. */
 export function expiryText({ daysLeft, lang }: { daysLeft: number; lang: "ar" | "en" }): { title: string; body: string } {
   const d = Math.max(0, daysLeft);
-  if (lang === "ar") return { title: d <= 1 ? "خطتك تنتهي غدًا" : `خطتك تنتهي بعد ${d} أيام`, body: "جدّد من صفحة الباقات للحفاظ على طلبات Healthy AI ونظامك الأسبوعي." };
+  if (lang === "ar") return { title: d <= 1 ? "خطتك تنتهي غدًا" : `خطتك تنتهي بعد ${arDays(d, true)}`, body: "جدّد من صفحة الباقات للحفاظ على طلبات Healthy AI ونظامك الأسبوعي." };
   return { title: d <= 1 ? "Your plan ends tomorrow" : `Your plan ends in ${d} days`, body: "Renew from the Pricing page to keep your Healthy AI requests and weekly plan." };
 }
 
 /** Celebration when a streak reaches a milestone. `record` = it is also the person's longest streak so far. */
 export function streakMilestoneText({ days, record, lang }: { days: number; record: boolean; lang: "ar" | "en" }): { title: string; body: string } {
-  if (lang === "ar") return { title: `${days} يوم متتالي`, body: record ? "رقم قياسي جديد لك. أحسنت، واصل." : "إنجاز رائع. أحسنت، واصل." };
+  if (lang === "ar") return { title: `${days <= 10 ? `${days} أيام متتالية` : `${days} يومًا متتاليًا`}`, body: record ? "رقم قياسي جديد لك، أحسنت وواصل" : "إنجاز رائع، أحسنت وواصل" };
   return { title: `${days} days in a row`, body: record ? "A new personal record. Well done, keep going." : "Great work. Well done, keep going." };
 }
 
 /** Celebration when the weekly group challenge is finished (7 check-ins). */
 export function groupFinishText({ lang }: { lang: "ar" | "en" }): { title: string; body: string } {
   return lang === "ar"
-    ? { title: "أنهيت تحدي الأسبوع", body: "7 أيام كاملة مع المجتمع. حصلت على شارة المنهي." }
+    ? { title: "أنهيت تحدي الأسبوع", body: "٧ أيام كاملة مع المجتمع، وحصلت على شارة المنهي" }
     : { title: "You finished the weekly challenge", body: "7 full days with the community. You earned the finisher badge." };
 }

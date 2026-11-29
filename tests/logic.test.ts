@@ -1239,3 +1239,14 @@ test("AI reply cleaning keeps the safe sentences and drops only the unsafe one",
   assert.equal(cleanReply("خد مكمل."), "");
   assert.ok(outputIsSafe("كوكتيل فواكه طازج عصير") && !outputIsSafe("اشرب نبيذ مع الأكل"));
 });
+
+import { rtlText, arDays, arDigits } from "../src/lib/arabic";
+test("Arabic notifications: RTL embedding, Arabic digits and correct day grammar; English is untouched", () => {
+  assert.equal(rtlText("7 days in a row"), "7 days in a row");
+  const t = rtlText("7 أيام متتالية");
+  assert.ok(t.startsWith("‫") && t.endsWith("‬") && t.includes("٧ أيام"));
+  assert.equal(rtlText(t), t, "wrapping twice does not stack marks");
+  assert.equal(arDigits("سلسلتك 14 يوم"), "سلسلتك ١٤ يوم");
+  assert.equal(arDays(1), "يوم"); assert.equal(arDays(2), "يومان"); assert.equal(arDays(2, true), "يومين");
+  assert.equal(arDays(7), "7 أيام"); assert.equal(arDays(14), "14 يومًا");
+});

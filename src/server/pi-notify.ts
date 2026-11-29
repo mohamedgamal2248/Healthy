@@ -1,6 +1,7 @@
 // Pi Notification Center (in-app notifications): POST /v2/in_app_notifications/notify with the Server API Key.
 // Delivery is best-effort per user: Pi silently skips people who have not granted the in_app_notifications scope
 // or turned notifications off. Limits from the docs: 256 notifications per request, 48 per user per 24 hours.
+import { rtlText } from "@/lib/arabic";
 const PI_API = "https://api.minepi.com/v2";
 export const NOTIFY_BATCH = 256;
 
@@ -17,7 +18,7 @@ export async function sendPiNotifications(items: PiNotification[]): Promise<Noti
     const res = await fetch(`${PI_API}/in_app_notifications/notify`, {
       method: "POST",
       headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ notifications: items }),
+      body: JSON.stringify({ notifications: items.map((x) => ({ ...x, title: rtlText(x.title), body: rtlText(x.body) })) }),
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
     });
