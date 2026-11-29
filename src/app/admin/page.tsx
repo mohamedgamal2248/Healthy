@@ -628,30 +628,37 @@ function UsersAdmin() {
             <option value="pi">{tr("Pi المدفوعة", "Pi paid")}</option>
           </select>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-sm">
-            <thead><tr className="text-xs font-extrabold text-ink-soft"><th className="py-2 text-start">Pi username</th><th className="text-start">{tr("سجّل في", "Registered")}</th><th className="text-start">{tr("آخر دخول", "Last sign-in")}</th><th>{tr("الدولة", "Country")}</th><th>{tr("مرات الدخول", "Sign-ins")}</th><th>{tr("أيام الاستخدام", "Days used")}</th><th>{tr("Pi مدفوعة", "Pi paid")}</th><th>{tr("كريدت متبقٍّ", "Credits left")}</th><th>{tr("AI", "AI")}</th><th>{tr("أكل", "Food")}</th><th>{tr("تحديات", "Challenges")}</th><th>{tr("خطة", "Plan")}</th></tr></thead>
-            <tbody>
-              {view.map((u) => (
-                <tr key={u.username} className="border-t border-line text-center align-top">
-                  <td className="py-2 text-start font-extrabold" dir="ltr">{u.username}{u.deleted ? <span className="ms-1 text-xs font-normal text-rose-600">({tr("محذوف", "deleted")})</span> : null}{!u.kyc_verified ? <span className="ms-1 text-xs font-normal text-ink-soft">(no KYC)</span> : null}</td>
-                  <td className="text-start text-ink-soft"><span className="block">{dt(u.created_at)}</span></td>
-                  <td className="text-start"><span className="block">{dt(u.last_login_at)}</span><span className="text-xs text-ink-soft">{ago(u.last_login_at, tr)}</span></td>
-                  <td className="text-ink-soft">{u.country ? countryName(u.country, lang) : "-"}</td>
-                  <td className="tabular-nums">{u.login_count}</td>
-                  <td className="tabular-nums">{u.active_days}</td>
-                  <td className="tabular-nums">{Number(u.pi_paid) > 0 ? <span className="font-extrabold text-brand-700">{fmtPi(u.pi_paid)}<span className="block text-[11px] font-normal text-ink-soft">{u.purchases} {tr("عملية", "orders")}</span></span> : "-"}</td>
-                  <td className="tabular-nums">{u.credits_left}</td>
-                  <td className="tabular-nums">{u.ai_requests}</td>
-                  <td className="tabular-nums">{u.food_entries}</td>
-                  <td className="tabular-nums">{u.challenges_done}</td>
-                  <td>{u.plan_active ? tr("نعم", "Yes") : "-"}</td>
-                </tr>
-              ))}
-              {view.length === 0 && <tr><td colSpan={12} className="py-6 text-center muted">{tr("لا يوجد مستخدمون مطابقون.", "No matching users.")}</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <ul className="space-y-2">
+          {view.map((u) => {
+            const stats: [string, string | number][] = [
+              [tr("دخول", "Sign-ins"), u.login_count], [tr("أيام", "Days"), u.active_days], [tr("AI", "AI"), u.ai_requests],
+              [tr("أكل", "Food"), u.food_entries], [tr("تحديات", "Challenges"), u.challenges_done], [tr("كريدت", "Credits"), u.credits_left],
+            ];
+            return (
+              <li key={u.username} className="rounded-xl border border-line p-3">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="break-all font-extrabold" dir="ltr">{u.username}</span>
+                  {u.country && <span className="rounded-md bg-brand-50 px-1.5 text-[10px] font-bold text-ink-soft" dir="ltr" title={countryName(u.country, lang)}>{u.country}</span>}
+                  {u.plan_active && <span className="rounded-md bg-brand-100 px-1.5 text-[10px] font-extrabold text-brand-800">{tr("خطة", "Plan")}</span>}
+                  {!u.kyc_verified && <span className="rounded-md bg-sun-100 px-1.5 text-[10px] font-bold text-sun-600">no KYC</span>}
+                  {u.deleted && <span className="rounded-md bg-rose-100 px-1.5 text-[10px] font-bold text-rose-600">{tr("محذوف", "deleted")}</span>}
+                  {Number(u.pi_paid) > 0 && <span className="rounded-md bg-sun-100 px-1.5 text-[10px] font-extrabold text-sun-600" dir="ltr">{fmtPi(u.pi_paid)} Pi · {u.purchases}</span>}
+                  <span className="ms-auto text-xs text-ink-soft">{ago(u.last_login_at, tr)}</span>
+                </div>
+                <p className="mt-0.5 text-xs text-ink-soft">{tr("سجّل", "Joined")}: {dt(u.created_at)}</p>
+                <dl className="mt-2 grid grid-cols-3 gap-1.5 text-center sm:grid-cols-6">
+                  {stats.map(([l, v]) => (
+                    <div key={l} className={`rounded-lg px-1 py-1 ${Number(v) > 0 ? "bg-brand-50" : "bg-canvas text-ink-soft"}`}>
+                      <dd className="text-sm font-extrabold tabular-nums">{v}</dd>
+                      <dt className="text-[10px] text-ink-soft">{l}</dt>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            );
+          })}
+          {view.length === 0 && <li className="py-6 text-center muted">{tr("لا يوجد مستخدمون مطابقون.", "No matching users.")}</li>}
+        </ul>
         {pages > 1 && (
           <div className="flex items-center justify-between">
             <button className="chip" disabled={page === 0} onClick={() => setPage(page - 1)}>{tr("السابق", "Previous")}</button>
