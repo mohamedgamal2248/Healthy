@@ -47,9 +47,9 @@ export function QuickProfile({ onDone }: { onDone: () => void }) {
       <DisclaimerBanner compact />
       <button className="btn-primary w-full" disabled={!valid || busy} onClick={start}>{busy ? <Spinner size={18} /> : <Icon name="check" size={18} />}{tr("ابدأ", "Start")}</button>
       <div className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-center text-xs font-extrabold">
-        <Link href="/meals" className="rounded-xl bg-white p-2.5 text-brand-800 shadow-sm">{tr("تصفح ١٥٥ وجبة", "Browse 155 meals")}</Link>
-        <Link href="/diary?add=meals" className="rounded-xl bg-white p-2.5 text-brand-800 shadow-sm">{tr("سجّل وجبة", "Log a meal")}</Link>
-        <Link href="/chef" className="rounded-xl bg-white p-2.5 text-brand-800 shadow-sm">{tr("Healthy AI", "Healthy AI")}</Link>
+        <Link href="/meals" className="flex min-h-14 items-center justify-center rounded-xl bg-white p-2.5 text-brand-800 shadow-sm">{tr("تصفح ١٥٥ وجبة", "Browse 155 meals")}</Link>
+        <Link href="/diary?add=meals" className="flex min-h-14 items-center justify-center rounded-xl bg-white p-2.5 text-brand-800 shadow-sm">{tr("سجّل وجبة", "Log a meal")}</Link>
+        <Link href="/chef" className="flex min-h-14 items-center justify-center rounded-xl bg-white p-2.5 text-brand-800 shadow-sm">{tr("Healthy AI", "Healthy AI")}</Link>
       </div>
     </section>
   );
