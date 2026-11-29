@@ -142,3 +142,34 @@ export async function publicCommunity(today: string): Promise<PublicCommunity> {
   const strip = (r: { id: string; title: string; author: string; calories?: number; protein?: number; likes: number; saves: number }): PublicRecipe => ({ id: r.id, title: r.title, author: r.author, calories: r.calories, protein: r.protein, likes: r.likes, saves: r.saves });
   return { group, board, monthBoard: month, teams: team.teams.map((t) => ({ ...t })), topRecipes: top.map(strip), latestRecipes: latest.map(strip), stats: { members: Number(counts.members), checkedToday: Number(counts.checked) }, examples: exampleMeals() };
 }
+
+
+/** My past weeks: how many days I finished in the community challenge and in my own challenges, my team's result and the cheers I got. */
+export async function myHistory(a: Auth) {
+  const week = weekStart(a.today);
+  const mem = must(await db().from("hl_group_challenge_members").select("group_id,days_completed").eq("username", a.username).limit(40)) as { group_id: string; days_completed: number }[];
+  if (!mem.length) return [];
+  const groups = must(await db().from("hl_group_challenges").select("id,week_start,title_ar,title_en").in("id", mem.map((m) => m.group_id)).lt("week_start", week).order("week_start", { ascending: false }).limit(6)) as { id: string; week_start: string; title_ar: string; title_en: string }[];
+  if (!groups.length) return [];
+  const oldest = groups[groups.length - 1].week_start;
+  const [done, cheers, totals] = await Promise.all([
+    db().from("hl_user_challenges").select("date").eq("username", a.username).eq("status", "completed").gte("date", oldest).lt("date", week),
+    db().from("hl_cheers").select("created_at").eq("to_user", a.username).gte("created_at", `${oldest}T00:00:00Z`),
+    Promise.all(groups.map((g) => memo(`teams:${g.id}`, 60_000, async () => must(await db().rpc("hl_team_totals", { p_group: g.id })) as { team: string; members: number; days: number }[]))),
+  ]);
+  const dates = new Set((must(done) as { date: string }[]).map((r) => r.date));
+  const cheerDays = (must(cheers) as { created_at: string }[]).map((r) => r.created_at.slice(0, 10));
+  const myTeam = teamOf(a.username);
+  const days = new Map(mem.map((m) => [m.group_id, m.days_completed]));
+  return groups.map((g, i) => {
+    const end = addDays(g.week_start, 6);
+    const mineDays = Array.from({ length: 7 }, (_, k) => addDays(g.week_start, k)).filter((d) => dates.has(d)).length;
+    const by = Object.fromEntries(totals[i].map((t) => [t.team, Number(t.days)])) as Record<string, number>;
+    const other = myTeam === "olive" ? "gold" : "olive";
+    return {
+      weekStart: g.week_start, weekEnd: end, title_ar: g.title_ar, title_en: g.title_en, groupDays: days.get(g.id) ?? 0, challengeDays: mineDays,
+      team: myTeam, teamWon: (by[myTeam] ?? 0) === (by[other] ?? 0) ? null : (by[myTeam] ?? 0) > (by[other] ?? 0),
+      cheers: cheerDays.filter((d) => d >= g.week_start && d <= end).length,
+    };
+  });
+}

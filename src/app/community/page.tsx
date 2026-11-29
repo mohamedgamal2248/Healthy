@@ -7,7 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { EmptyState, Gate, Notice, PageHeader, PageSkeleton, Spinner, Tabs, VerifiedBadge } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DuoSection, type Duo } from "@/components/DuoSection";
-import { addDays, dayNumber } from "@/lib/dates";
+import { addDays, dayNumber, hash } from "@/lib/dates";
 
 type Pub = {
   group: { title_ar: string; title_en: string; week_start: string };
@@ -20,6 +20,8 @@ type PR = { id: string; title: string; author: string; calories?: number; protei
 /** Below this many members, counts and ranks are hidden: they say little and make a new group look empty. */
 const SMALL_GROUP = 5;
 type Row = { rank: number; username: string; days: number; streak: number };
+type Week = { weekStart: string; weekEnd: string; title_ar: string; title_en: string; groupDays: number; challengeDays: number; team: string; teamWon: boolean | null; cheers: number };
+const teamKeyOf = (u: string) => (["olive", "gold"] as const)[hash(u) % 2];
 type R = PR & { liked: boolean; saved: boolean };
 
 function Inner() {
@@ -28,6 +30,7 @@ function Inner() {
   const { data: pub, reload: reloadPub } = useGet<Pub>("/public/community", (e) => toast(errMsg(e), "err"), { anon: true });
   const { data: mine, reload: load } = useGet<Mine>("/community/me", (e) => toast(errMsg(e), "err"));
   const { data: duoData, reload: reloadDuos } = useGet<{ duos: Duo[] }>("/duo", (e) => toast(errMsg(e), "err"));
+  const { data: hist } = useGet<{ weeks: Week[] }>("/community/history", () => undefined);
   const [cheeredNow, setCheeredNow] = useState<string[]>([]);
   // Likes / saves change immediately on screen; the cached public counters catch up within a minute.
   const [ov, setOv] = useState<Record<string, { liked?: boolean; likes?: number; saved?: boolean; saves?: number }>>({});
@@ -110,6 +113,51 @@ function Inner() {
           ))}
         </div>
       </section>
+
+      {(() => {
+        const myTeamRow = d.teams.find((t) => t.key === d.myTeam);
+        const teammates = d.board.filter((r) => teamKeyOf(r.username) === d.myTeam).slice(0, 5);
+        if (!myTeamRow || !d.joined || myTeamRow.days === 0) return null;
+        const share = Math.round((d.myDays / Math.max(1, myTeamRow.days)) * 100);
+        const top = Math.max(1, ...teammates.map((r) => r.days));
+        return (
+          <section className="fade-up card space-y-3 !p-3.5">
+            <div className="flex items-center justify-between gap-2"><p className="text-sm font-extrabold text-ink-soft">{tr("داخل فريقك", "Inside your team")}</p><span className="rounded-full bg-sun-50 px-2.5 py-1 text-xs font-extrabold text-sun-600">{tr(`مساهمتك ${d.myDays} يوم · ${share}%`, `Your share ${d.myDays} days · ${share}%`)}</span></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-brand-50" aria-label={tr("نصيبك من أيام الفريق", "Your share of team days")}><div className="bar-grow h-full rounded-full bg-sun-500" style={{ width: `${Math.min(100, share)}%` }} /></div>
+            {teammates.length > 0 && (
+              <ol className="space-y-1.5">{teammates.map((r, i) => (
+                <li key={r.username} style={{ ["--i" as string]: i }} className={`fade-up relative flex items-center gap-2 overflow-hidden rounded-xl border border-line px-3 py-2 text-sm font-bold ${r.username === me?.profile.username ? "!border-brand-400" : ""}`}>
+                  <span className="absolute inset-y-0 start-0 bg-brand-50" style={{ width: `${(r.days / top) * 100}%` }} aria-hidden />
+                  <span className="relative w-5 text-xs tabular-nums text-ink-soft">{i + 1}</span>
+                  <bdi dir="ltr" className="relative min-w-0 flex-1 truncate">@{r.username}</bdi>
+                  <span className="relative tabular-nums">{r.days} {tr("يوم", "d")}</span>
+                  {r.username !== me?.profile.username && <button className="btn-ghost btn-sm relative !px-2" disabled={cheered.includes(r.username)} onClick={() => cheer(r.username)} aria-label={tr("شجّع", "Cheer")}><Icon name="flame" size={16} className={cheered.includes(r.username) ? "text-sun-500" : ""} /></button>}
+                </li>
+              ))}</ol>
+            )}
+            <p className="muted">{tr("يظهر هنا من يسمحون بظهورهم في الترتيب فقط.", "Only people who show themselves on the leaderboard appear here.")}</p>
+          </section>
+        );
+      })()}
+
+      {hist && hist.weeks.length > 0 && (
+        <section className="fade-up card !p-3.5">
+          <details>
+            <summary className="flex cursor-pointer items-center justify-between gap-2"><span className="text-sm font-extrabold text-ink-soft">{tr("سجل أسابيعي", "My weekly record")}</span><span className="text-xs font-bold text-ink-soft">{tr(`آخر ${hist.weeks.length} أسابيع`, `Last ${hist.weeks.length} weeks`)}</span></summary>
+            <ul className="mt-3 space-y-2">{hist.weeks.map((w, i) => (
+              <li key={w.weekStart} style={{ ["--i" as string]: i }} className="fade-up rounded-2xl border border-line p-3">
+                <div className="flex items-center justify-between gap-2"><p className="min-w-0 truncate text-sm font-extrabold">{lang === "ar" ? w.title_ar : w.title_en}</p><span className="shrink-0 text-xs font-bold text-ink-soft">{new Date(`${w.weekStart}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</span></div>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-extrabold">
+                  <span className={`rounded-full px-2.5 py-1 ${w.groupDays >= 7 ? "bg-sun-100 text-sun-600" : "bg-brand-50 text-ink-soft"}`}>{tr(`تحدي المجتمع ${w.groupDays}/٧`, `Community ${w.groupDays}/7`)}</span>
+                  <span className="rounded-full bg-brand-50 px-2.5 py-1 text-ink-soft">{tr(`تحدياتي ${w.challengeDays}`, `My challenges ${w.challengeDays}`)}</span>
+                  {w.teamWon !== null && <span className={`rounded-full px-2.5 py-1 ${w.teamWon ? "bg-brand-100 text-brand-800" : "bg-canvas text-ink-soft"}`}>{w.teamWon ? tr("فريقك فاز", "Your team won") : tr("فريقك خسر", "Your team lost")}</span>}
+                  {w.cheers > 0 && <span className="rounded-full bg-brand-50 px-2.5 py-1 text-ink-soft">{tr(`تشجيعات ${w.cheers}`, `Cheers ${w.cheers}`)}</span>}
+                </div>
+              </li>
+            ))}</ul>
+          </details>
+        </section>
+      )}
 
       </>}
 

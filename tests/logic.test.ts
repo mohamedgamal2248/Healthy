@@ -1264,3 +1264,13 @@ test("duo shared streak: both finish, today stays open, one grace day is forgive
   // nobody finished anything
   assert.deepEqual(sharedStreak("2026-11-23", "2026-11-24", "2026-11-24", S(), S()), { streak: 0, graceUsed: false });
 });
+
+test("duo shared streak: the grace day comes back after a clean week", () => {
+  const all = ["2026-11-20", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+  const S = new Set(all);
+  const r = sharedStreak("2026-11-20", "2026-12-04", "2026-12-04", S, S);
+  assert.equal(r.streak, 13, "11-21 and 11-28 were each forgiven: they are a week apart");
+  assert.equal(r.graceUsed, true, "a grace day was spent within the last 7 days");
+  const S2 = new Set(all.filter((d) => d !== "2026-11-27"));
+  assert.equal(sharedStreak("2026-11-20", "2026-12-04", "2026-12-04", S2, S2).streak, 6, "two misses within a week break it");
+});

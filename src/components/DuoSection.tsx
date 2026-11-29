@@ -9,7 +9,7 @@ import { Spinner } from "./ui";
 
 export type Duo = {
   id: string; code?: string; partner: string | null; startDate: string; endDate: string; finished: boolean; mine: number; theirs: number; total: number;
-  sharedStreak: number; graceUsed: boolean; meDoneToday: boolean; partnerDoneToday: boolean; expiresInDays: number | null;
+  sharedStreak: number; graceUsed: boolean; meDoneToday: boolean; partnerDoneToday: boolean; expiresInDays: number | null; autoRenew: boolean; week: number;
 };
 
 /** "23 - 29 Nov" in the reader's language, never reversed by text direction. */
@@ -32,6 +32,10 @@ export function DuoSection({ duos, reload, cheered, onCheer }: { duos: Duo[]; re
     setBusy(true);
     try { const { code } = await api<{ code: string }>("/duo", { body: {} }); await share(code); reload(); }
     catch (e) { toast(errMsg(e), "err"); } finally { setBusy(false); }
+  };
+  const toggleRenew = async (id: string, enabled: boolean) => {
+    try { await api("/duo/renew", { body: { id, enabled } }); reload(); toast(enabled ? tr("التجديد التلقائي مفعّل", "Auto-renew is on") : tr("تم إيقاف التجديد التلقائي", "Auto-renew is off"), "ok"); }
+    catch (e) { toast(errMsg(e), "err"); }
   };
   const nudge = async (id: string) => {
     try { await api("/duo/nudge", { body: { id } }); setNudged((n) => [...n, id]); toast(tr("وصل تذكيرك لصديقك", "Your friend got the reminder"), "ok"); }
@@ -64,12 +68,19 @@ export function DuoSection({ duos, reload, cheered, onCheer }: { duos: Duo[]; re
             ))}
             <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${d.sharedStreak > 0 ? "bg-sun-100 text-sun-600" : "bg-white text-ink-soft"}`}><Icon name="flame" size={14} />{tr(`سلسلتكما: ${d.sharedStreak}`, `Shared streak: ${d.sharedStreak}`)}</span>
+              {d.week > 1 && <span className="rounded-full bg-white px-2.5 py-1 text-ink-soft">{tr(`الأسبوع ${d.week}`, `Week ${d.week}`)}</span>}
               {!d.finished && <span className="rounded-full bg-white px-2.5 py-1 text-ink-soft">{d.graceUsed ? tr("حماية اليوم استُخدمت", "Grace day used") : tr("حماية يوم متاحة", "1 grace day available")}</span>}
             </div>
             {yourTurn && (
               <Link href="/today" className="flex items-center justify-between gap-2 rounded-xl bg-sun-500 px-3 py-2.5 text-sm font-extrabold text-white">
                 <span><bdi dir="ltr">@{d.partner}</bdi> {tr("أنجز اليوم. دورك!", "finished today. Your turn!")}</span><Icon name={lang === "ar" ? "arrowL" : "arrowR"} size={16} />
               </Link>
+            )}
+            {!d.finished && (
+              <button type="button" role="switch" aria-checked={d.autoRenew} onClick={() => toggleRenew(d.id, !d.autoRenew)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-extrabold">
+                <span>{tr("تجديد التحدي تلقائيًا كل أسبوع", "Renew the challenge automatically each week")}</span>
+                <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${d.autoRenew ? "bg-brand-600" : "bg-line"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${d.autoRenew ? "start-[1.125rem]" : "start-0.5"}`} /></span>
+              </button>
             )}
             {!d.finished && (
               <div className="grid grid-cols-2 gap-2">

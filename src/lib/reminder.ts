@@ -145,3 +145,10 @@ export function duoNudgeText({ partner, lang }: { partner: string; lang: "ar" | 
     ? { title: `${partner} ينتظرك`, body: "تذكير لطيف: أنجز تحدي اليوم وكمّلوا سلسلتكما معًا" }
     : { title: `${partner} is waiting for you`, body: "A friendly nudge: finish today's challenge and keep your shared streak." };
 }
+
+/** The duo renewed itself for another week because both friends took part. */
+export function duoRenewText({ partner, week, lang }: { partner: string; week: number; lang: "ar" | "en" }): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: `تحديك مع ${partner} تجدّد`, body: `بدأ أسبوعكما رقم ${week}، وسلسلتكما مستمرة. أنجز تحدي اليوم` }
+    : { title: `Your challenge with ${partner} renewed`, body: `Week ${week} has started and your shared streak continues. Finish today's challenge.` };
+}
