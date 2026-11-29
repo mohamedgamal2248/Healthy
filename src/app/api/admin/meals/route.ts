@@ -20,7 +20,6 @@ const Body = z.object({
   time_min: z.number().int().min(1).max(240),
   calories: z.number().int().min(20).max(2000),
   protein_g: z.number().int().min(0).max(200),
-  cost_egp: z.number().int().min(0).max(2000),
   why_ar: z.string().min(2).max(300),
   why_en: z.string().min(2).max(300),
   tags: z.array(z.enum(MEAL_TAGS.map((t) => t.key) as [string, ...string[]])).max(6),

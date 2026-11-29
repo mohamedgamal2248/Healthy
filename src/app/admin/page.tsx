@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { INGREDIENTS, MEAL_TAGS } from "@/data/ingredients";
 
 type Ch = { id: string; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null; active: boolean };
-type Meal = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null; time_min: number; calories: number; protein_g: number; cost_egp: number; why_ar: string; why_en: string; tags: string[]; ingredients: { item: string; qty: string; key?: string }[]; steps: string[]; active: boolean };
+type Meal = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null; time_min: number; calories: number; protein_g: number; why_ar: string; why_en: string; tags: string[]; ingredients: { item: string; qty: string; key?: string }[]; steps: string[]; active: boolean };
 type KindCost = { kind: string; n: number; refunded: number; avgCost: number; totalCost: number; avgIn: number; avgOut: number; avgSearches: number };
 type Stats = { aiByKind: KindCost[]; aiCostUsd: number; avgCostUsd: number; aiCalls: number; aiRefunded: number; audit: { admin: string; action: string; target: string | null; created_at: string }[]; users: number; challengesCompleted: number; recipesGenerated: number; plansActive: number; piReceived: number };
 
@@ -121,7 +121,7 @@ function ChallengeAdmin({ items, onSave, busy }: { items: Ch[]; onSave: (c: Ch) 
 
 function MealAdmin({ items, onSave, busy }: { items: Meal[]; onSave: (m: Meal) => Promise<boolean>; busy: boolean }) {
   const { tr, toast } = useApp();
-  const empty: Meal = { id: "", meal_type: "lunch", name_ar: "", name_en: "", photo_url: null, time_min: 20, calories: 400, protein_g: 20, cost_egp: 30, why_ar: "", why_en: "", tags: [], ingredients: [], steps: [], active: true };
+  const empty: Meal = { id: "", meal_type: "lunch", name_ar: "", name_en: "", photo_url: null, time_min: 20, calories: 400, protein_g: 20, why_ar: "", why_en: "", tags: [], ingredients: [], steps: [], active: true };
   const [f, setF] = useState<Meal>(empty);
   const [ing, setIng] = useState("");
   const [steps, setSteps] = useState("");
@@ -145,7 +145,6 @@ function MealAdmin({ items, onSave, busy }: { items: Meal[]; onSave: (m: Meal) =
           <Field label={tr("دقائق التحضير", "Prep minutes")}><input className="field" type="number" value={f.time_min} onChange={n("time_min")} /></Field>
           <Field label={tr("السعرات", "Calories")}><input className="field" type="number" value={f.calories} onChange={n("calories")} /></Field>
           <Field label={tr("بروتين (جم)", "Protein (g)")}><input className="field" type="number" value={f.protein_g} onChange={n("protein_g")} /></Field>
-          <Field label={tr("التكلفة (جنيه)", "Cost (EGP)")}><input className="field" type="number" value={f.cost_egp} onChange={n("cost_egp")} /></Field>
         </div>
         <Field label="لماذا هي صحية (عربي)"><input className="field" value={f.why_ar} onChange={(e) => setF({ ...f, why_ar: e.target.value })} /></Field>
         <Field label="Why it's healthy (English)"><input className="field" value={f.why_en} onChange={(e) => setF({ ...f, why_en: e.target.value })} /></Field>

@@ -24,7 +24,6 @@ export type MealSeed = {
   time_min: number;
   calories: number;
   protein_g: number;
-  cost_egp: number;
   why_ar: string;
   why_en: string;
   tags: MealTag[];
@@ -41,7 +40,6 @@ export function meal(
   time_min: number,
   calories: number,
   protein_g: number,
-  cost_egp: number,
   tags: MealTag[],
   why_ar: string,
   why_en: string,
@@ -49,7 +47,7 @@ export function meal(
   steps: string[],
 ): MealSeed {
   return {
-    cuisine: "egyptian", region: "egypt", id, meal_type, name_ar, name_en, time_min, calories, protein_g, cost_egp, why_ar, why_en, tags,
+    cuisine: "egyptian", region: "egypt", id, meal_type, name_ar, name_en, time_min, calories, protein_g, why_ar, why_en, tags,
     ingredients: ings.map(([item, qty, key]) => ({ item, qty, ...(key ? { key } : {}) })),
     steps,
   };

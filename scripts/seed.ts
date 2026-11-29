@@ -14,7 +14,7 @@ async function main() {
 
   const rows = MEAL_SEEDS.map((m) => ({
     id: m.id, meal_type: m.meal_type, name_ar: m.name_ar, name_en: m.name_en, time_min: m.time_min,
-    calories: m.calories, protein_g: m.protein_g, cost_egp: m.cost_egp, why_ar: m.why_ar, why_en: m.why_en,
+    calories: m.calories, protein_g: m.protein_g, why_ar: m.why_ar, why_en: m.why_en,
     tags: m.tags, ingredients: m.ingredients, steps: m.steps,
     ingredient_keys: Array.from(new Set(m.ingredients.map((i) => i.key).filter(Boolean))),
     active: true,
