@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { clearGetCache } from "@/lib/useGet";
 import { useApp } from "@/components/AppProvider";
-import { PlusBadge } from "@/components/Plus";
+import { PlusBadge, PlusStyle, sinceLabel } from "@/components/Plus";
 import { Field, Gate, Notice, PageHeader, Spinner, VerifiedBadge } from "@/components/ui";
 import { DisclaimerBanner } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
@@ -156,8 +156,10 @@ function Inner() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 py-5">
-      <PageHeader title={tr("ملفي الصحي", "My health profile")} sub={`@${p.username}`} action={p.kyc_verified ? <span className="flex flex-wrap items-center gap-2"><VerifiedBadge />{me?.balances?.planActive && <PlusBadge big />}</span> : undefined} />
+      <PageHeader title={tr("ملفي الصحي", "My health profile")} sub={`@${p.username}`} action={p.kyc_verified ? <span className="flex flex-wrap items-center gap-2"><VerifiedBadge />{me?.balances?.planActive && <PlusBadge big />}{me?.balances?.planActive && me.profile.plus_since && <span className="text-xs font-bold text-sun-600">{tr(`منذ ${sinceLabel(me.profile.plus_since, "ar")}`, `since ${sinceLabel(me.profile.plus_since, "en")}`)}</span>}</span> : undefined} />
       {!p.kyc_verified && <Notice tone="warn" icon="shieldCheck">{tr("حسابك غير موثّق (KYC). الشراء وAI والمجتمع تحتاج حساب Pi موثّق.", "Your account is not KYC-verified. Purchases, Healthy AI and community need a verified Pi account.")}</Notice>}
+      {p.kyc_verified && <PlusStyle />}
+
       <section className="card space-y-5">
         <h2 className="h2">{steps[0].title}</h2>{steps[0].body}
       </section>

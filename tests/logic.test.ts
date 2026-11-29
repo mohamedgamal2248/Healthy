@@ -1387,6 +1387,16 @@ test("Plus surfaces: no credits in the trial, badge in lists, gated endpoints", 
   assert.match(read("src/server/challenges.ts"), /grantPlusTrial/);
   assert.doesNotMatch(read("supabase/migrations/0031_plus_trial.sql"), /hl_credit_ledger \(username, change, balance_kind, reason\)\s+values \(p_user/); // the trial writes no ledger rows
   for (const f of ["src/app/api/progress/insights/route.ts", "src/app/api/export/route.ts"]) assert.match(read(f), /hasActivePlan[\s\S]*needPlan/);
-  assert.match(read("src/server/community.ts"), /plusSet/);
+  assert.match(read("src/server/community.ts"), /plusMembers/);
   assert.match(read("src/components/Pricing.tsx"), /PlusCompare/);
+});
+
+test("Plus look: accent colours exist, the profile fields are Plus-gated, and the look disappears without Plus", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  for (const a of ["blue", "purple", "rose"]) assert.match(css, new RegExp(`html\\[data-accent="${a}"\\][^}]*--color-brand-500`));
+  const me = readFileSync("src/app/api/me/route.ts", "utf8");
+  assert.match(me, /accent\|\|? ?fields\.avatar[\s\S]*needPlan|fields\.accent \|\| fields\.avatar\) && !\(await hasActivePlan/);
+  assert.match(me, /accent: plusOn \?/);
+  assert.match(readFileSync("supabase/migrations/0032_plus_style.sql", "utf8"), /accent[\s\S]*avatar/);
+  assert.match(readFileSync("src/components/Plus.tsx", "utf8"), /export const AVATARS/);
 });

@@ -60,7 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="relative lg:hidden">
                 
                 <button className={`flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold uppercase text-white transition active:scale-90 ${me!.balances?.planActive ? "ring-2 ring-sun-500 ring-offset-2 ring-offset-white" : ""}`} onClick={() => setMore(true)} aria-label={tr("حسابي", "My account")}>
-                  {me!.profile.username.slice(0, 1)}
+                  {me!.balances?.planActive && me!.profile.avatar ? <Icon name={me!.profile.avatar} size={18} /> : me!.profile.username.slice(0, 1)}
                 </button>
               </span>
             )}

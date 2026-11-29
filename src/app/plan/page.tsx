@@ -1,5 +1,5 @@
 "use client";
-import { ReportTeaser } from "@/components/Plus";
+import { PlusBadge, ReportTeaser } from "@/components/Plus";
 import { useCallback, useEffect, useState } from "react";
 import { useGet } from "@/lib/useGet";
 import Link from "next/link";
@@ -174,7 +174,7 @@ function Inner() {
               </section>
             ))}
           </div>
-          <div className="card"><ShareLink label={tr("شارك رابط التطبيق", "Share the app link")} text={tr("خطتي الأسبوعية على Healthy: أكل مصري اقتصادي وذكاء اصطناعي، لبايونيرز Pi. افتحه من Pi Browser:", "My weekly plan on Healthy: affordable Egyptian meals and AI, for Pi Pioneers. Open it in Pi Browser:")} /></div>
+          <div className="card !border-sun-400 bg-gradient-to-br from-sun-50 via-white to-sun-100"><p className="mb-2 flex items-center gap-2 text-sm font-extrabold"><bdi dir="ltr">@{me?.profile.username}</bdi><PlusBadge /></p><ShareLink label={tr("شارك رابط التطبيق", "Share the app link")} text={tr("خطتي الأسبوعية على Healthy: أكل مصري اقتصادي وذكاء اصطناعي، لبايونيرز Pi. افتحه من Pi Browser:", "My weekly plan on Healthy: affordable Egyptian meals and AI, for Pi Pioneers. Open it in Pi Browser:")} /></div>
           <div className="card flex flex-wrap items-center gap-3">
             <p className="muted flex-1">{tr("تتجدد خطتك تلقائيًا كل أسبوع عند تسجيل وزن جديد (مجانًا). غيّرت هدفك في منتصف الأسبوع؟", "Your plan refreshes weekly when you log a new weight (free). Changed your goal mid-week?")}</p>
             <button className="btn-soft btn-sm" onClick={() => setAskRegen(true)} disabled={busy || (d.balances?.total ?? 0) < 1}><Icon name="refresh" size={18} />{tr(`إعادة التوليد — ${d.regenerateCost} كريدت`, `Regenerate — ${d.regenerateCost} request`)}</button>

@@ -3,7 +3,7 @@ import { quickstartState } from "@/server/quickstart";
 import { db, must } from "@/server/supabase";
 import { ok, readJson, route, E, countryOf } from "@/server/http";
 import { adminUsernames, requireUser } from "@/server/auth";
-import { getBalances } from "@/server/credits";
+import { getBalances, hasActivePlan, plusMembers } from "@/server/credits";
 import { rateLimit } from "@/server/ratelimit";
 import { validTz } from "@/lib/dates";
 import { latestWeight, logWeight } from "@/server/weight";
@@ -22,7 +22,10 @@ export const GET = route(async (req) => {
   const { pi_uid: _uid, token_version: _tv, deleted_at: _d, created_at: _c, country: _cc, last_seen_at: _ls, ...profile } = a.profile;
   void _uid; void _tv; void _d; void _c; void _cc; void _ls;
   const lw = await latestWeight(a.username);
-  return ok({ profile: { ...profile, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
+  // The Plus look (colour, avatar icon) and the member-since date exist only while Plus is active.
+  const plusOn = !!balances?.planActive;
+  const since = plusOn ? (await plusMembers([a.username]).catch(() => new Map<string, string>())).get(a.username) ?? null : null;
+  return ok({ profile: { ...profile, accent: plusOn ? profile.accent ?? null : null, avatar: plusOn ? profile.avatar ?? null : null, plus_since: since, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
 });
 
 const Patch = z.object({
@@ -50,6 +53,8 @@ const Patch = z.object({
   plan_autolog: z.boolean().optional(),
   reminder_hour: z.number().int().min(0).max(23).optional(),
   accept_disclaimer: z.boolean().optional(),
+  accent: z.enum(["blue", "purple", "rose"]).nullable().optional(),
+  avatar: z.enum(["leaf", "heart", "bolt", "flame", "star", "trophy", "dumbbell", "carrot"]).nullable().optional(),
 });
 
 export const PATCH = route(async (req) => {
@@ -57,6 +62,8 @@ export const PATCH = route(async (req) => {
   const parsed = Patch.safeParse(await readJson(req));
   if (!parsed.success) throw E.bad("بيانات الملف الصحي غير صالحة.", "Invalid profile data.");
   const { accept_disclaimer, ...fields } = parsed.data;
+  // Colour and avatar icon are Healthy Plus perks (clearing them is always allowed).
+  if ((fields.accent || fields.avatar) && !(await hasActivePlan(a.username))) throw E.needPlan();
   // A weight typed in the profile is a dated log entry like any other (one source of truth); it is not written to the profile directly.
   const newWeight = fields.weight_kg;
   delete (fields as { weight_kg?: unknown }).weight_kg;

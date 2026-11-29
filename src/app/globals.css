@@ -97,3 +97,8 @@ button, a, input, select, textarea { font-family: inherit; }
 .breathe { animation: breathe 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .fade-up, .bar-grow, .bubble-in, .typing-dot, .breathe { animation: none; } }
 
+
+/* Healthy Plus: accent colour for the whole app (set on <html data-accent>). Green is the default and has no block. */
+html[data-accent="blue"] { --color-brand-50:#eff6ff; --color-brand-100:#dbeafe; --color-brand-200:#bfdbfe; --color-brand-300:#93c5fd; --color-brand-400:#60a5fa; --color-brand-500:#3b82f6; --color-brand-600:#2563eb; --color-brand-700:#1d4ed8; --color-brand-800:#1e40af; --color-brand-900:#1e3a8a; --color-canvas:#f5f9ff; --color-line:#dbe6f5; }
+html[data-accent="purple"] { --color-brand-50:#f5f3ff; --color-brand-100:#ede9fe; --color-brand-200:#ddd6fe; --color-brand-300:#c4b5fd; --color-brand-400:#a78bfa; --color-brand-500:#8b5cf6; --color-brand-600:#7c3aed; --color-brand-700:#6d28d9; --color-brand-800:#5b21b6; --color-brand-900:#4c1d95; --color-canvas:#f8f6ff; --color-line:#e4def5; }
+html[data-accent="rose"] { --color-brand-50:#fff1f2; --color-brand-100:#ffe4e6; --color-brand-200:#fecdd3; --color-brand-300:#fda4af; --color-brand-400:#fb7185; --color-brand-500:#f43f5e; --color-brand-600:#e11d48; --color-brand-700:#be123c; --color-brand-800:#9f1239; --color-brand-900:#881337; --color-canvas:#fff7f8; --color-line:#f5dde1; }

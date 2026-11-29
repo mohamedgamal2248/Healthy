@@ -7,6 +7,48 @@ import { useApp } from "./AppProvider";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 
+export const AVATARS = ["leaf", "heart", "bolt", "flame", "star", "trophy", "dumbbell", "carrot"] as const;
+const ACCENTS = [["green", "#059669"], ["blue", "#2563eb"], ["purple", "#7c3aed"], ["rose", "#e11d48"]] as const;
+
+/** "December 2026" / "ديسمبر ٢٠٢٦" for the member-since title. */
+export const sinceLabel = (iso: string, lang: "ar" | "en") => new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { month: "long", year: "numeric" });
+
+/** Profile: pick the app colour and the avatar icon (Plus only). Free accounts see what it is and one button. */
+export function PlusStyle() {
+  const { tr, me, refresh, toast, errMsg } = useApp();
+  const [busy, setBusy] = useState(false);
+  const on = !!me?.balances?.planActive;
+  const accent = me?.profile.accent ?? "green", avatar = me?.profile.avatar ?? null;
+  const save = async (body: { accent?: string | null; avatar?: string | null }) => {
+    setBusy(true);
+    try { await api("/me", { method: "PATCH", body }); await refresh(); } catch (e) { toast(errMsg(e), "err"); } finally { setBusy(false); }
+  };
+  return (
+    <section className={`card space-y-4 ${on ? "!border-sun-400" : ""}`} aria-label={tr("مظهر Plus", "Plus look")}>
+      <div className="flex items-center gap-2"><Icon name="sparkles" size={20} className="text-sun-500" /><h2 className="h2">{tr("مظهرك", "Your look")}</h2><PlusBadge /></div>
+      {!on ? <PlusNudge text={tr("اختر لون التطبيق وأيقونة حسابك مع Healthy Plus.", "Pick the app colour and your account icon with Healthy Plus.")} /> : (
+        <>
+          <div>
+            <p className="label">{tr("لون التطبيق", "App colour")}</p>
+            <div className="flex gap-3" role="radiogroup" aria-label={tr("لون التطبيق", "App colour")}>{ACCENTS.map(([k, c]) => (
+              <button key={k} type="button" role="radio" aria-checked={accent === k} disabled={busy} onClick={() => save({ accent: k === "green" ? null : k })} className={`h-11 w-11 rounded-full transition active:scale-90 ${accent === k ? "ring-2 ring-sun-500 ring-offset-2" : ""}`} style={{ background: c }} aria-label={k} />
+            ))}</div>
+          </div>
+          <div>
+            <p className="label">{tr("أيقونة الحساب", "Account icon")}</p>
+            <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label={tr("أيقونة الحساب", "Account icon")}>
+              <button type="button" role="radio" aria-checked={!avatar} disabled={busy} onClick={() => save({ avatar: null })} className={`flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold uppercase text-white ${!avatar ? "ring-2 ring-sun-500 ring-offset-2" : ""}`}>{me?.profile.username.slice(0, 1)}</button>
+              {AVATARS.map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={avatar === k} disabled={busy} onClick={() => save({ avatar: k })} className={`flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-white transition active:scale-90 ${avatar === k ? "ring-2 ring-sun-500 ring-offset-2" : ""}`} aria-label={k}><Icon name={k} size={20} /></button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** Small "Plus" mark next to a name in the community lists. */
 export function PlusBadge({ big }: { big?: boolean }) {
   const { tr } = useApp();

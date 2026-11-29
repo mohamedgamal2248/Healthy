@@ -52,3 +52,17 @@ export async function plusSet(names: string[]): Promise<Set<string>> {
 export async function grantPlusTrial(username: string): Promise<boolean> {
   return must(await db().rpc("hl_grant_plus_trial", { p_user: username, p_days: PLUS_TRIAL_DAYS })) as boolean;
 }
+
+/** Active Plus members among these people, with the date they first became members (first paid plan, else the trial start). */
+export async function plusMembers(names: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!names.length) return out;
+  const subs = must(await db().from("hl_subscriptions").select("username,started_at").in("username", names).gt("expires_at", new Date().toISOString())) as { username: string; started_at: string }[];
+  if (!subs.length) return out;
+  const who = subs.map((x) => x.username);
+  const paid = must(await db().from("hl_purchases").select("username,completed_at").in("username", who).eq("kind", "plan").eq("status", "completed").not("completed_at", "is", null).order("completed_at").limit(1000)) as { username: string; completed_at: string }[];
+  const first = new Map<string, string>();
+  for (const r of paid) if (!first.has(r.username)) first.set(r.username, r.completed_at);
+  for (const x of subs) out.set(x.username, first.get(x.username) ?? x.started_at);
+  return out;
+}

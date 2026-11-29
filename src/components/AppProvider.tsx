@@ -13,7 +13,7 @@ export type Me = {
   profile: {
     username: string; kyc_verified: boolean; age: number | null; sex: "male" | "female" | null; weight_kg: number | null; height_cm: number | null;
     goal: "lose" | "gain" | "maintain" | null; activity: "low" | "medium" | "high" | null; conditions: string[];
-    disclaimer_accepted_at: string | null; language: Lang; timezone: string; leaderboard_visible: boolean; notify_pi?: boolean; notify_news?: boolean; notify_events?: boolean; plan_autolog?: boolean; reminder_hour?: number;
+    disclaimer_accepted_at: string | null; language: Lang; timezone: string; leaderboard_visible: boolean; notify_pi?: boolean; notify_news?: boolean; notify_events?: boolean; plan_autolog?: boolean; reminder_hour?: number; accent?: string | null; avatar?: string | null; plus_since?: string | null;
     weight_date?: string | null; plan_premium?: boolean; menu_region?: string | null; home_region?: string; allergies?: string[]; dislikes?: string | null; equipment?: string[]; fitness_level?: "beginner" | "intermediate" | "advanced" | null; avoid_joints?: string[]; household?: number | null;
   };
   balances: Balances | null;
@@ -80,6 +80,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
+  // Healthy Plus accent colour: remembered on this device so the first paint already has it, and always taken from the account once known.
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = (v: string | null | undefined) => { if (v === "blue" || v === "purple" || v === "rose") root.dataset.accent = v; else delete root.dataset.accent; };
+    try {
+      if (me) {
+        const v = me.balances?.planActive ? me.profile.accent : null;
+        apply(v);
+        if (v) localStorage.setItem("healthy.accent", v); else localStorage.removeItem("healthy.accent");
+      } else if (!ready) apply(localStorage.getItem("healthy.accent"));
+      else apply(null);
+    } catch { /* storage can be blocked */ }
+  }, [me, ready]);
 
   const tr = useCallback((ar: string, en: string) => (lang === "ar" ? ar : en), [lang]);
 

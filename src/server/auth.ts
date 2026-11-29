@@ -36,6 +36,8 @@ export type Profile = {
   deleted_at: string | null;
   created_at: string;
   timezone_changed_at: string | null;
+  accent?: string | null;
+  avatar?: string | null;
 };
 
 export type Auth = { username: string; uid: string; profile: Profile; tz: string; today: string };

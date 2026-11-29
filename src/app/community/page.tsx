@@ -1,5 +1,5 @@
 "use client";
-import { PlusBadge } from "@/components/Plus";
+import { PlusBadge, sinceLabel } from "@/components/Plus";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { PINET_URL } from "@/config/pi";
@@ -20,7 +20,7 @@ type Mine = { joined: boolean; myDays: number; checkedToday: boolean; hidden: bo
 type PR = { id: string; title: string; author: string; calories?: number; protein?: number; likes: number; saves: number };
 /** Below this many members, counts and ranks are hidden: they say little and make a new group look empty. */
 const SMALL_GROUP = 5;
-type Row = { rank: number; username: string; days: number; streak: number; plus?: boolean };
+type Row = { rank: number; username: string; days: number; streak: number; plus?: boolean; since?: string };
 type Week = { weekStart: string; weekEnd: string; title_ar: string; title_en: string; groupDays: number; challengeDays: number; team: string; teamWon: boolean | null; cheers: number };
 const teamKeyOf = (u: string) => (["olive", "gold"] as const)[hash(u) % 2];
 type R = PR & { liked: boolean; saved: boolean };
@@ -174,7 +174,7 @@ function Inner() {
           <ol className="mt-3 space-y-2">{(btab === "week" ? d.board : d.monthBoard).map((r) => (
             <li key={r.username} className={`card flex items-center gap-3 !p-3 ${r.username === me?.profile.username ? "!border-brand-400 !bg-brand-50" : ""}`}>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-extrabold tabular-nums ${medal[r.rank - 1] ?? "bg-canvas text-ink-soft"}`}>{r.rank}</span>
-              <div className="min-w-0 flex-1"><p className="truncate font-extrabold"><bdi dir="ltr">@{r.username}</bdi></p><div className="mt-0.5 flex items-center gap-2"><VerifiedBadge small />{r.plus && <PlusBadge />}{btab === "week" && <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft"><Icon name="flame" size={13} className="text-sun-500" />{r.streak}</span>}</div></div>
+              <div className="min-w-0 flex-1"><p className="truncate font-extrabold"><bdi dir="ltr">@{r.username}</bdi></p><div className="mt-0.5 flex items-center gap-2"><VerifiedBadge small />{r.plus && <PlusBadge />}{r.plus && r.since && <span className="text-[11px] font-bold text-sun-600">{tr(`منذ ${sinceLabel(r.since, "ar")}`, `since ${sinceLabel(r.since, "en")}`)}</span>}{btab === "week" && <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft"><Icon name="flame" size={13} className="text-sun-500" />{r.streak}</span>}</div></div>
               <p className="text-end"><span className="block text-xl font-extrabold tabular-nums">{r.days}</span><span className="text-xs font-bold text-ink-soft">{tr("يوم", "days")}</span></p>
               {r.username !== me?.profile.username && <button className="btn-ghost btn-sm !px-2.5" disabled={cheered.includes(r.username)} onClick={() => cheer(r.username)} aria-label={tr("شجّع", "Cheer")}><Icon name="flame" size={18} className={cheered.includes(r.username) ? "text-sun-500" : ""} /></button>}
             </li>))}</ol>
