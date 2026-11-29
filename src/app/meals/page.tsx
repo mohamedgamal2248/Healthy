@@ -64,11 +64,20 @@ function MealsInner() {
       </div>
 
       {mode === "browse" ? (
-        <div className="mb-5 space-y-3">
+        <div className="card mb-5 space-y-4 !p-3.5">
           <div className="relative"><Icon name="search" size={18} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-ink-soft" /><input className="field !ps-11" placeholder={tr("ابحث باسم الوجبة…", "Search meals…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("بحث", "Search")} /></div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={tr("المطبخ", "Cuisine")}>{[["", tr("كل المطابخ", "All cuisines")], ...REGION_ORDER.map((k) => [k, tr(REGION_LABEL[k][0], REGION_LABEL[k][1])] as [string, string])].map(([k, l]) => (<button key={k} className="chip" aria-pressed={region === k} onClick={() => { setRegionTouched(true); setRegion(k); }}>{l}{k !== "" && k === home && home !== "egypt" ? tr(" (بلدك)", " (yours)") : ""}</button>))}</div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={tr("نوع الوجبة", "Meal type")}>{types.map(([k, l]) => (<button key={k} className="chip" aria-pressed={type === k} onClick={() => setType(k)}>{l}</button>))}</div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={tr("فلاتر", "Filters")}>{MEAL_TAGS.map((t) => (<button key={t.key} className="chip" aria-pressed={tags.includes(t.key)} onClick={() => toggle(tags, t.key, setTags)}>{tr(t.ar, t.en)}</button>))}</div>
+          <div>
+            <p className="mb-1.5 text-xs font-extrabold text-ink-soft">{tr("المطبخ", "Cuisine")}</p>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label={tr("المطبخ", "Cuisine")}>{[["", tr("الكل", "All")], ...REGION_ORDER.map((k) => [k, tr(REGION_LABEL[k][0], REGION_LABEL[k][1])] as [string, string])].map(([k, l]) => (<button key={k} className="chip shrink-0" aria-pressed={region === k} onClick={() => { setRegionTouched(true); setRegion(k); }}>{l}{k !== "" && k === home && home !== "egypt" ? tr(" (بلدك)", " (yours)") : ""}</button>))}</div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-extrabold text-ink-soft">{tr("الوجبة", "Meal")}</p>
+            <div className="grid grid-cols-4 gap-1 rounded-2xl bg-brand-50 p-1" role="group" aria-label={tr("نوع الوجبة", "Meal type")}>{types.map(([k, l]) => (<button key={k} aria-pressed={type === k} onClick={() => setType(k)} className={`min-h-10 rounded-xl text-sm font-extrabold transition ${type === k ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft"}`}>{l}</button>))}</div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-extrabold text-ink-soft">{tr("مناسب لـ", "Good for")}</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={tr("فلاتر", "Filters")}>{MEAL_TAGS.map((t) => (<button key={t.key} className="chip" aria-pressed={tags.includes(t.key)} onClick={() => toggle(tags, t.key, setTags)}>{tr(t.ar, t.en)}</button>))}{tags.length > 0 && <button className="chip !border-transparent !bg-transparent text-ink-soft underline" onClick={() => setTags([])}>{tr("مسح", "Clear")}</button>}</div>
+          </div>
         </div>
       ) : (
         <div className="card mb-5 space-y-4">

@@ -9,7 +9,8 @@ import { INGREDIENTS, MEAL_TAGS } from "@/data/ingredients";
 type Ch = { id: string; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null; active: boolean };
 type Meal = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null; time_min: number; calories: number; protein_g: number; why_ar: string; why_en: string; tags: string[]; ingredients: { item: string; qty: string; key?: string }[]; steps: string[]; active: boolean };
 type KindCost = { kind: string; n: number; refunded: number; avgCost: number; totalCost: number; avgIn: number; avgOut: number; avgSearches: number };
-type Stats = { aiByKind: KindCost[]; aiCostUsd: number; avgCostUsd: number; aiCalls: number; aiRefunded: number; audit: { admin: string; action: string; target: string | null; created_at: string }[]; users: number; challengesCompleted: number; recipesGenerated: number; plansActive: number; piReceived: number };
+type AiRecent = { id: string; at: string; status: string; kind: string; tin: number; tout: number; searches: number; cost: number };
+type Stats = { aiByKind: KindCost[]; recent: AiRecent[]; aiCostUsd: number; avgCostUsd: number; aiCalls: number; aiRefunded: number; audit: { admin: string; action: string; target: string | null; created_at: string }[]; users: number; challengesCompleted: number; recipesGenerated: number; plansActive: number; piReceived: number };
 
 function Inner() {
   const { me, tr, toast, errMsg } = useApp();
@@ -46,33 +47,7 @@ function Inner() {
               )
             ))}
           </div>
-          <section className="card space-y-3">
-            <div className="flex items-center justify-between gap-3"><h2 className="h2">{tr("تكلفة الذكاء الاصطناعي لكل نوع", "AI cost by request type")}</h2><span className="muted tabular-nums">{tr("الإجمالي", "Total")}: ${stats.aiCostUsd} · {stats.aiCalls} {tr("طلب", "calls")} · {stats.aiRefunded} {tr("مُسترد", "refunded")}</span></div>
-            <p className="muted">{tr("تقدير من التوكنات الفعلية حسب أسعار Meta (إدخال 0.10 / إخراج 0.50 دولار لكل مليون، وبحث 0.0025). سعر الكريدت للمستخدم نحو 0.05 دولار.", "Estimated from real token usage at Meta's rates ($0.10 in / $0.50 out per 1M, $0.0025 per search). A credit sells for about $0.05.")}</p>
-            {stats.aiByKind.length === 0 ? <p className="muted">{tr("لا توجد بيانات بعد.", "No data yet.")}</p> : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[460px] text-sm">
-                  <thead><tr className="text-start text-xs font-extrabold text-ink-soft"><th className="py-2 text-start">{tr("النوع", "Type")}</th><th>{tr("العدد", "Calls")}</th><th>{tr("متوسط التكلفة", "Avg cost")}</th><th>{tr("إدخال/إخراج", "Tokens in/out")}</th><th>{tr("نسبة من السعر", "% of price")}</th></tr></thead>
-                  <tbody>
-                    {stats.aiByKind.map((k) => {
-                      const pct = (k.avgCost / 0.05) * 100;
-                      const high = k.avgCost > 0.01;
-                      return (
-                        <tr key={k.kind} className="border-t border-line text-center">
-                          <td className="py-2.5 text-start font-extrabold">{({ recipe: tr("وجبة", "Meal"), workout: tr("تمرين", "Workout"), challenge: tr("تحدٍّ", "Challenge"), scan: tr("تحليل صورة", "Photo scan"), fridge: tr("من التلاجة", "From fridge"), chat: tr("محادثة", "Chat"), plan: tr("خطة", "Plan") } as Record<string, string>)[k.kind] ?? k.kind}</td>
-                          <td className="tabular-nums">{k.n}{k.refunded ? <span className="text-xs text-ink-soft"> ({k.refunded} {tr("مُسترد", "refunded")})</span> : null}</td>
-                          <td className={`font-extrabold tabular-nums ${high ? "text-rose-600" : ""}`}>${k.avgCost.toFixed(5)}</td>
-                          <td className="tabular-nums text-ink-soft">{k.avgIn} / {k.avgOut}</td>
-                          <td className={`tabular-nums ${high ? "font-extrabold text-rose-600" : ""}`}>{pct.toFixed(1)}%</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {stats.aiByKind.some((k) => k.avgCost > 0.01) && <Notice tone="warn">{tr("متوسط تكلفة أحد الأنواع تجاوز 0.01 دولار: فكّر في رفع كريدته إلى 2.", "One type averages above $0.01 per call: consider charging 2 credits for it.")}</Notice>}
-          </section>
+          <AiCost stats={stats} />
           <section className="card space-y-2">
             <h2 className="h2">{tr("سجل أفعال الإدارة", "Admin audit log")}</h2>
             {stats.audit.length === 0 ? <p className="muted">{tr("لا توجد أفعال بعد.", "Nothing yet.")}</p> : (
@@ -89,6 +64,66 @@ function Inner() {
       {tab === "notify" && <div className="space-y-5"><BroadcastAdmin /><NotifyAdmin /></div>}
       {tab === "group" && <GroupAdmin chs={chs} onSave={(b) => post("/admin/group", b)} busy={busy} />}
     </div>
+  );
+}
+
+const KIND_LABEL = (tr: (a: string, e: string) => string): Record<string, string> => ({ recipe: tr("وجبة", "Meal"), workout: tr("تمرين", "Workout"), challenge: tr("تحدٍّ", "Challenge"), scan: tr("تحليل صورة", "Photo scan"), fridge: tr("من التلاجة", "From fridge"), chat: tr("محادثة", "Chat"), plan: tr("خطة", "Plan") });
+const usd = (n: number) => `$${n.toFixed(5)}`;
+
+/** AI cost: a summary card per request type, then every recent request on its own with cost and input/output tokens. */
+function AiCost({ stats }: { stats: Stats }) {
+  const { tr } = useApp();
+  const label = KIND_LABEL(tr);
+  const [kind, setKind] = useState("");
+  const [more, setMore] = useState(false);
+  const list = stats.recent.filter((r) => !kind || r.kind === kind);
+  const shown = more ? list : list.slice(0, 12);
+  return (
+    <section className="card space-y-4">
+      <div>
+        <h2 className="h2">{tr("تكلفة الذكاء الاصطناعي", "AI cost")}</h2>
+        <p className="mt-1 text-sm font-bold tabular-nums text-ink-soft" dir="ltr">${stats.aiCostUsd} · {stats.aiCalls} {tr("طلب", "calls")} · {stats.aiRefunded} {tr("مُسترد", "refunded")}</p>
+        <p className="muted mt-1">{tr("تقدير من التوكنات الفعلية حسب أسعار Meta (إدخال 0.10 / إخراج 0.50 دولار لكل مليون، وبحث 0.0025). سعر الكريدت للمستخدم نحو 0.05 دولار.", "Estimated from real token usage at Meta's rates ($0.10 in / $0.50 out per 1M, $0.0025 per search). A credit sells for about $0.05.")}</p>
+      </div>
+      {stats.aiByKind.length === 0 ? <p className="muted">{tr("لا توجد بيانات بعد.", "No data yet.")}</p> : (
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+          {stats.aiByKind.map((k) => {
+            const high = k.avgCost > 0.01;
+            return (
+              <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => { setKind(kind === k.kind ? "" : k.kind); setMore(false); }} className={`rounded-2xl border p-3 text-start transition ${kind === k.kind ? "border-brand-600 bg-brand-50" : "border-line bg-white"}`}>
+                <span className="flex items-center justify-between gap-2"><span className="font-extrabold">{label[k.kind] ?? k.kind}</span><span className="text-xs text-ink-soft tabular-nums">{k.n}{k.refunded ? ` (${k.refunded})` : ""}</span></span>
+                <span className={`mt-1 block text-lg font-extrabold tabular-nums ${high ? "text-rose-600" : ""}`} dir="ltr">{usd(k.avgCost)}</span>
+                <span className="block text-[11px] text-ink-soft tabular-nums" dir="ltr">{tr("متوسط", "avg")} in {k.avgIn} · out {k.avgOut}</span>
+                <span className="block text-[11px] text-ink-soft tabular-nums">{((k.avgCost / 0.05) * 100).toFixed(1)}% {tr("من سعر الكريدت", "of credit price")}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {stats.aiByKind.some((k) => k.avgCost > 0.01) && <Notice tone="warn">{tr("متوسط تكلفة أحد الأنواع تجاوز 0.01 دولار: فكّر في رفع كريدته إلى 2.", "One type averages above $0.01 per call: consider charging 2 credits for it.")}</Notice>}
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-extrabold">{tr("آخر الطلبات", "Recent requests")}{kind ? ` · ${label[kind] ?? kind}` : ""}</h3>{kind && <button className="chip" onClick={() => setKind("")}>{tr("الكل", "All")}</button>}</div>
+        {list.length === 0 ? <p className="muted">{tr("لا طلبات.", "No requests.")}</p> : (
+          <ul className="space-y-1.5">
+            {shown.map((r) => (
+              <li key={r.id} className="rounded-xl border border-line px-3 py-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm font-extrabold">{label[r.kind] ?? r.kind}</span>
+                  {r.status === "refunded" && <span className="rounded-md bg-sun-100 px-1.5 text-[10px] font-bold text-sun-600">{tr("مُسترد", "refunded")}</span>}
+                  {r.status === "failed" && <span className="rounded-md bg-rose-100 px-1.5 text-[10px] font-bold text-rose-600">{tr("فشل", "failed")}</span>}
+                  <span className="ms-auto font-extrabold tabular-nums" dir="ltr">{usd(r.cost)}</span>
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-soft tabular-nums" dir="ltr">
+                  <span>in {r.tin.toLocaleString()}</span><span>out {r.tout.toLocaleString()}</span>{r.searches > 0 && <span>search {r.searches}</span>}
+                  <span className="ms-auto">{ago(r.at, tr)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.length > 12 && <button className="chip mt-2" onClick={() => setMore((v) => !v)}>{more ? tr("عرض أقل", "Show less") : tr(`عرض الكل (${list.length})`, `Show all (${list.length})`)}</button>}
+      </div>
+    </section>
   );
 }
 

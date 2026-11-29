@@ -29,6 +29,8 @@ export const GET = route(async (req) => {
   }
   const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
   const aiByKind = [...byKind.entries()].map(([kind, k]) => ({ kind, n: k.n, refunded: k.refunded, avgCost: r5(k.cost / k.n), totalCost: r5(k.cost), avgIn: Math.round(k.tin / k.n), avgOut: Math.round(k.tout / k.n), avgSearches: Math.round((k.searches / k.n) * 100) / 100 })).sort((a, b) => b.totalCost - a.totalCost);
+  const recentRaw = must(await db().from("hl_ai_requests").select("id,created_at,status,type,input_summary,tokens_in,tokens_out,searches,est_cost_usd").not("est_cost_usd", "is", null).order("created_at", { ascending: false }).limit(60)) as { id: string; created_at: string; status: string; type: string; input_summary: string | null; tokens_in: number | null; tokens_out: number | null; searches: number | null; est_cost_usd: number }[];
+  const recent = recentRaw.map((r) => { const m = /^\[(recipe|workout|challenge|scan|fridge|chat)\]/.exec(r.input_summary ?? ""); return { id: r.id, at: r.created_at, status: r.status, kind: r.type === "plan" ? "plan" : m ? m[1] : "recipe", tin: r.tokens_in ?? 0, tout: r.tokens_out ?? 0, searches: r.searches ?? 0, cost: r5(Number(r.est_cost_usd)) }; });
   const audits = must(await db().from("hl_admin_audit").select("admin,action,target,created_at").order("created_at", { ascending: false }).limit(30));
-  return ok({ aiByKind, aiCostUsd, avgCostUsd, aiCalls: cost.length, aiRefunded: refunded, audit: audits, users, challengesCompleted: completed, recipesGenerated: recipes, plansActive: plans, piReceived: Math.round(paid.reduce((s, p) => s + Number(p.amount_pi), 0) * 1e4) / 1e4 });
+  return ok({ aiByKind, recent, aiCostUsd, avgCostUsd, aiCalls: cost.length, aiRefunded: refunded, audit: audits, users, challengesCompleted: completed, recipesGenerated: recipes, plansActive: plans, piReceived: Math.round(paid.reduce((s, p) => s + Number(p.amount_pi), 0) * 1e4) / 1e4 });
 });

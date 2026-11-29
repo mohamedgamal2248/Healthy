@@ -1198,3 +1198,13 @@ test("regional packs: every dish has both languages and its country, each pack c
   }
   for (const region of ["east_asia", "usa", "india", "sea"]) assert.ok(MEAL_SEEDS.filter((m) => m.region === region).length >= 14, region);
 });
+
+test("weekly card: seven days in a row, a finished week starts again from zero", async () => {
+  const { weekCycle } = await import("../src/components/WeeklyCard");
+  assert.deepEqual(weekCycle(0, false), { done: 0, complete: false, weeks: 0, fresh: false });
+  assert.equal(weekCycle(3, true).done, 3);
+  assert.deepEqual(weekCycle(7, true), { done: 7, complete: true, weeks: 1, fresh: false });
+  assert.deepEqual(weekCycle(7, false), { done: 0, complete: false, weeks: 1, fresh: true }, "the next day begins a new week at zero");
+  assert.equal(weekCycle(9, true).done, 2);
+  assert.equal(weekCycle(14, true).weeks, 2);
+});

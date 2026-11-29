@@ -8,7 +8,7 @@ import { Field, Gate, PageHeader, PageSkeleton, Spinner } from "@/components/ui"
 import { BadgeGrid } from "@/components/Challenge";
 import { WeightChart } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
-import { WeeklyCard } from "@/components/WeeklyCard";
+import { WeeklyCard, weekCycle } from "@/components/WeeklyCard";
 
 type P = {
   today: string; weights: { weight_kg: number; logged_date: string; is_official: boolean }[]; habitToday: { water_cups: number | null; sleep_hours: number | null; steps: number | null } | null;
@@ -18,20 +18,20 @@ type P = {
 
 const goalLabel = (g: string, l: "ar" | "en") => ({ lose: ["خسارة وزن", "lose weight"], gain: ["زيادة وزن", "gain weight"], maintain: ["ثبات الوزن", "keep weight"] } as Record<string, [string, string]>)[g]?.[l === "ar" ? 0 : 1] ?? "";
 
-/** Kind words only. A gain while trying to lose gets encouragement, never blame (people quit tracking after bad news). */
-function encouragement(goal: string | null, delta: number | null, days: number, tr: (ar: string, en: string) => string): { text: string; tone: "good" | "soft" } | null {
+/** Only good news is shown here. A move away from the goal shows nothing (people quit tracking after bad news). */
+function encouragement(goal: string | null, delta: number | null, days: number, tr: (ar: string, en: string) => string): { text: string; tone: "good" } | null {
   if (delta === null) return null;
   const span = days === 30 ? tr("آخر ٣٠ يوم", "the last 30 days") : days === 90 ? tr("آخر ٣ شهور", "the last 3 months") : tr("آخر سنة", "the last year");
   const kg = Math.abs(delta).toFixed(1);
   const toward = goal === "lose" ? delta < 0 : goal === "gain" ? delta > 0 : Math.abs(delta) <= 1;
   if (toward) return { tone: "good", text: goal === "maintain" ? tr(`وزنك ثابت في ${span}. الاستمرار هو السر.`, `Your weight is steady over ${span}. Consistency is the secret.`) : tr(`${goal === "lose" ? "نزلت" : "زدت"} ${kg} كجم في ${span}. أحسنت، كمّل كده.`, `${goal === "lose" ? "Down" : "Up"} ${kg} kg over ${span}. Great work, keep going.`) };
-  return { tone: "soft", text: tr("الوزن بيتغير من يوم ليوم لأسباب كتير زي المياه والملح. ركّز على عاداتك هذا الأسبوع، والنتيجة هتيجي.", "Weight moves day to day for many reasons like water and salt. Focus on this week's habits; results follow.") };
+  return null;
 }
 
-/** Seven small dots: gold for days with a completed challenge. */
-function MiniWeek({ today, done }: { today: string; done: string[] }) {
-  const days = Array.from({ length: 7 }, (_, i) => { const x = new Date(`${today}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - (6 - i)); return x.toISOString().slice(0, 10); });
-  return <div className="mt-2 flex justify-center gap-1" aria-hidden="true">{days.map((d) => <span key={d} className={`h-2.5 w-2.5 rounded-full ${done.includes(d) ? "bg-sun-500" : "bg-line"}`} />)}</div>;
+/** Seven small dots for the current 7-day cycle (gold = day done); a finished week starts again from zero. */
+function MiniWeek({ streak, doneToday }: { streak: number; doneToday: boolean }) {
+  const c = weekCycle(streak, doneToday);
+  return <div className="mt-2 flex justify-center gap-1" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < c.done ? "bg-sun-500" : "bg-line"}`} />)}</div>;
 }
 
 function Inner() {
@@ -91,18 +91,29 @@ function Inner() {
           <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${d.streak.current > 0 ? "bg-sun-500 text-white" : "bg-canvas text-ink-soft"}`}><Icon name="flame" size={24} /></span>
           <p className="mt-1 text-3xl font-extrabold tabular-nums text-sun-600">{d.streak.current}</p>
           <p className="text-xs font-bold text-ink-soft">{tr("يوم متتالي", "day streak")} · {tr(`الأطول ${d.streak.longest}`, `best ${d.streak.longest}`)}</p>
-          <MiniWeek today={d.today} done={d.weekDays ?? []} />
+          <MiniWeek streak={d.streak.current} doneToday={(d.weekDays ?? []).includes(d.today)} />
         </div>
       </div>
 
-      <WeeklyCard today={d.today} weekDays={d.weekDays ?? []} />
+      <WeeklyCard streak={d.streak.current} doneToday={(d.weekDays ?? []).includes(d.today)} />
 
       <section id="weight" className="card scroll-mt-24 space-y-3">
         <div className="flex items-center justify-between"><h2 className="h2">{tr("الوزن", "Weight")}</h2>{last && first && pts.length > 1 && <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-extrabold text-brand-800 tabular-nums">{last.kg - first.kg > 0 ? "+" : ""}{(last.kg - first.kg).toFixed(1)} kg</span>}</div>
         <WeightChart points={pts} />
         <div className="flex justify-center gap-1.5">{([[30, tr("٣٠ يوم", "30 days")], [90, tr("٣ شهور", "3 months")], [365, tr("سنة", "1 year")]] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
-        {cheer && <p className={`rounded-xl px-3 py-2 text-center text-sm font-bold ${cheer.tone === "good" ? "bg-brand-50 text-brand-800" : "bg-sun-50 text-sun-600"}`}>{cheer.text}</p>}
-        <div className="flex items-end gap-2"><div className="flex-1"><Field label={tr("وزنك اليوم (كجم)", "Your weight today (kg)")}><input className="field" type="number" inputMode="decimal" step="0.1" min={20} max={400} value={w} onChange={(e) => setW(e.target.value)} /></Field></div><button className="btn-primary" onClick={logWeight} disabled={busy || !(Number(w) >= 20)}>{busy ? <Spinner size={18} /> : <Icon name="plus" />}{tr("سجّل", "Log")}</button></div>
+        {cheer && <p className="rounded-xl bg-brand-50 px-3 py-2 text-center text-sm font-bold text-brand-800">{cheer.text}</p>}
+        <div className="space-y-3 rounded-2xl bg-brand-50/60 p-3">
+          <label htmlFor="weight-input" className="label !mb-0">{tr("وزنك اليوم", "Your weight today")}</label>
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn-soft !min-h-14 !w-12 !px-0" aria-label={tr("أقل 0.1", "Less 0.1")} onClick={() => setW(Math.max(20, Math.round(((Number(w) || latest?.kg || 70) - 0.1) * 10) / 10).toFixed(1))}><Icon name="minus" /></button>
+            <div className="relative flex-1">
+              <input id="weight-input" className="field !h-14 !px-12 text-center !text-2xl font-extrabold tabular-nums" type="number" inputMode="decimal" step="0.1" min={20} max={400} placeholder={latest ? latest.kg.toFixed(1) : "0.0"} value={w} onChange={(e) => setW(e.target.value)} />
+              <span className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-sm font-bold text-ink-soft">{tr("كجم", "kg")}</span>
+            </div>
+            <button type="button" className="btn-soft !min-h-14 !w-12 !px-0" aria-label={tr("أكثر 0.1", "More 0.1")} onClick={() => setW(Math.min(400, Math.round(((Number(w) || latest?.kg || 70) + 0.1) * 10) / 10).toFixed(1))}><Icon name="plus" /></button>
+          </div>
+          <button className="btn-primary w-full" onClick={logWeight} disabled={busy || !(Number(w) >= 20)}>{busy ? <Spinner size={18} /> : <Icon name="scale" />}{tr("سجّل وزني", "Log my weight")}</button>
+        </div>
         <p className="muted">{tr("أول وزن في الأسبوع هو الوزن الرسمي الذي تعتمد عليه خطتك. باقي الأوزان تُحفظ كملاحظات.", "The first weight each week is the official one your plan uses. Extra entries are kept as notes.")}</p>
       </section>
 
