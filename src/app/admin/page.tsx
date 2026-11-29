@@ -421,6 +421,133 @@ const ago = (iso: string | null, tr: (a: string, e: string) => string) => {
   return tr(`منذ ${d} يوم`, `${d} d ago`);
 };
 
+/** Compact ranking of countries: top rows with a share bar, the long tail folded into one row, "unknown" kept apart. */
+function CountryList({ countries, total }: { countries: CountryRow[]; total: number }) {
+  const { tr, lang } = useApp();
+  const [all, setAll] = useState(false);
+  const known = countries.filter((c) => c.code !== "??");
+  const unknown = countries.find((c) => c.code === "??");
+  const shown = all ? known : known.slice(0, 8);
+  const rest = all ? [] : known.slice(8);
+  const restUsers = rest.reduce((a, c) => a + c.users, 0);
+  const max = Math.max(1, ...known.map((c) => c.users));
+  if (countries.length === 0) return <p className="muted">{tr("لا بيانات بعد.", "No data yet.")}</p>;
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1.5">
+        {shown.map((c, i) => {
+          const extra = [c.active30 > 0 && `${tr("نشطون 30 يومًا", "Active 30 d")}: ${c.active30}`, c.paying > 0 && `${tr("دافعون", "Paying")}: ${c.paying}`, c.ai > 0 && `AI: ${c.ai}`].filter(Boolean).join(" · ");
+          return (
+            <li key={c.code} className="relative overflow-hidden rounded-xl border border-line px-3 py-2">
+              <div className="absolute inset-y-0 start-0 bg-brand-50" style={{ width: `${(c.users / max) * 100}%` }} aria-hidden />
+              <div className="relative flex items-center gap-2">
+                <span className="w-5 text-xs tabular-nums text-ink-soft">{i + 1}</span>
+                <span className="font-extrabold">{countryName(c.code, lang)}</span>
+                <span className="rounded-md bg-white/80 px-1.5 text-[10px] font-bold text-ink-soft" dir="ltr">{c.code}</span>
+                <span className="ms-auto font-extrabold tabular-nums">{c.users}<span className="ms-1 text-xs font-normal text-ink-soft">{pct(c.users, total)}</span></span>
+              </div>
+              {extra && <p className="relative ps-7 text-xs text-ink-soft">{extra}</p>}
+            </li>
+          );
+        })}
+        {rest.length > 0 && (
+          <li className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-sm text-ink-soft">
+            <span>{tr(`أخرى (${rest.length} دولة)`, `Other (${rest.length} countries)`)}</span>
+            <span className="ms-auto font-extrabold tabular-nums">{restUsers}<span className="ms-1 text-xs font-normal">{pct(restUsers, total)}</span></span>
+          </li>
+        )}
+      </ul>
+      {known.length > 8 && <button className="chip" onClick={() => setAll((v) => !v)}>{all ? tr("عرض الأقل", "Show less") : tr("عرض كل الدول", "Show all countries")}</button>}
+      {unknown && <p className="muted">{tr(`غير معروف: ${unknown.users} (${pct(unknown.users, total)}) - يتحدد عند فتحهم التطبيق مرة أخرى.`, `Unknown: ${unknown.users} (${pct(unknown.users, total)}) - resolved when they next open the app.`)}</p>}
+    </div>
+  );
+}
+
+type RouteRow = { route: string; n: number; avg_ms: number | null; max_ms: number; e5xx: number; e4xx: number; slow: number };
+/** One small card per route: full name, share bar, and chips only for the numbers that are not zero. */
+function RouteList({ routes }: { routes: RouteRow[] }) {
+  const { tr } = useApp();
+  const [all, setAll] = useState(false);
+  const [onlyBad, setOnlyBad] = useState(false);
+  const bad = (r: RouteRow) => r.e5xx > 0 || r.e4xx > 0 || r.slow > 0;
+  const sorted = [...routes].sort((a, b) => b.e5xx - a.e5xx || b.e4xx - a.e4xx || b.slow - a.slow || b.n - a.n);
+  const list = onlyBad ? sorted.filter(bad) : sorted;
+  const shown = all ? list : list.slice(0, 8);
+  const max = Math.max(1, ...routes.map((r) => r.n));
+  if (routes.length === 0) return <p className="muted">{tr("لا بيانات بعد: ستظهر بعد أول طلبات.", "No data yet: it appears after the first requests.")}</p>;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button className={`chip ${onlyBad ? "!bg-brand-600 !text-white" : ""}`} aria-pressed={onlyBad} onClick={() => setOnlyBad((v) => !v)}>{tr("المشاكل فقط", "Issues only")}</button>
+        <span className="muted">{tr(`${list.length} من ${routes.length} مسار، الأهم أولًا`, `${list.length} of ${routes.length} routes, most important first`)}</span>
+      </div>
+      <ul className="space-y-2">
+        {shown.map((r) => {
+          const m = /^(GET|POST|PATCH|PUT|DELETE)\s+(.*)$/.exec(r.route);
+          const name = (m ? m[2] : r.route).replace(/^\/api/, "") || "/";
+          return (
+            <li key={r.route} className="rounded-xl border border-line p-3">
+              <div className="flex flex-wrap items-center gap-2" dir="ltr">
+                {m && <span className={`rounded-md px-1.5 text-[10px] font-extrabold ${m[1] === "POST" ? "bg-sky-100 text-sky-600" : "bg-brand-100 text-brand-800"}`}>{m[1]}</span>}
+                <span className="break-all text-sm font-bold">{name}</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-50" dir="ltr"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(2, (r.n / max) * 100)}%` }} /></div>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-xs tabular-nums">
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 font-bold">{r.n} {tr("طلب", "req")}</span>
+                <span className="rounded-full bg-brand-50 px-2 py-0.5" dir="ltr">{r.avg_ms ?? "-"}ms {tr("متوسط", "avg")}</span>
+                {r.e5xx > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 font-extrabold text-rose-600">5xx: {r.e5xx}</span>}
+                {r.e4xx > 0 && <span className="rounded-full bg-sun-100 px-2 py-0.5 font-bold text-sun-600">4xx: {r.e4xx}</span>}
+                {r.slow > 0 && <span className="rounded-full bg-sun-100 px-2 py-0.5 font-bold text-sun-600" dir="ltr">{tr("بطيء", "slow")}: {r.slow} · max {r.max_ms}ms</span>}
+              </div>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="muted">{tr("لا توجد مشاكل في المسارات.", "No route issues.")}</li>}
+      </ul>
+      {list.length > 8 && <button className="chip" onClick={() => setAll((v) => !v)}>{all ? tr("عرض الأقل", "Show less") : tr(`عرض كل المسارات (${list.length})`, `Show all routes (${list.length})`)}</button>}
+    </div>
+  );
+}
+
+type ClientErr = { route: string; status: number; code: string; n: number; last_at: string };
+/** 4xx reasons grouped by status + code, so one cause is explained once; harmless 401s start collapsed. */
+function ClientErrorGroups({ items }: { items: ClientErr[] }) {
+  const { tr } = useApp();
+  const groups = new Map<string, { status: number; code: string; n: number; last: string; routes: ClientErr[] }>();
+  for (const e of items) {
+    const k = `${e.status}:${e.code}`;
+    const g = groups.get(k) ?? { status: e.status, code: e.code, n: 0, last: e.last_at, routes: [] };
+    g.n += e.n; g.routes.push(e);
+    if (e.last_at > g.last) g.last = e.last_at;
+    groups.set(k, g);
+  }
+  const quiet = (g: { status: number }) => g.status === 401 || g.status === 404;
+  const list = [...groups.values()].sort((a, b) => Number(quiet(a)) - Number(quiet(b)) || b.n - a.n);
+  const tone = (st: number) => (st === 401 || st === 404 ? "bg-brand-50 text-ink-soft" : st === 429 || st === 422 ? "bg-sun-100 text-sun-600" : "bg-rose-100 text-rose-600");
+  return (
+    <div className="space-y-2">
+      {list.map((g) => (
+        <details key={`${g.status}:${g.code}`} open={!quiet(g)} className="rounded-xl border border-line p-3">
+          <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
+            <span className={`rounded-md px-2 py-0.5 text-xs font-extrabold ${tone(g.status)}`} dir="ltr">{g.status}</span>
+            <span className="font-bold">{CODE_MEANING[g.code] ? tr(CODE_MEANING[g.code][0], CODE_MEANING[g.code][1]) : g.code}</span>
+            <span className="ms-auto text-xs tabular-nums text-ink-soft">{tr(`${g.n} مرة في ${g.routes.length} مسار`, `${g.n} times in ${g.routes.length} routes`)}</span>
+          </summary>
+          <ul className="mt-2 divide-y divide-line text-sm">
+            {g.routes.map((e, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-x-3 py-1.5">
+                <span dir="ltr" className="break-all font-bold">{e.route}</span>
+                <span className="muted tabular-nums">x{e.n}</span>
+                <span className="ms-auto text-xs text-ink-soft" dir="ltr">{ago(e.last_at, tr)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 /** Owner-only: every Pioneer who signed in (Pi username, dates and counters only) with daily activity and return rates. */
 function UsersAdmin() {
   const { tr, toast, errMsg, lang } = useApp();
@@ -486,25 +613,7 @@ function UsersAdmin() {
       )}
       <section className="card space-y-3">
         <h2 className="h2">{tr("المستخدمون حسب الدولة", "Users by country")}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead><tr className="text-xs font-extrabold text-ink-soft"><th className="py-2 text-start">#</th><th className="text-start">{tr("الدولة", "Country")}</th><th>{tr("مستخدمون", "Users")}</th><th>{tr("النسبة", "Share")}</th><th>{tr("نشطون 30 يومًا", "Active 30 d")}</th><th>{tr("دافعون", "Paying")}</th><th>{tr("AI", "AI")}</th></tr></thead>
-            <tbody>
-              {r.countries.map((c, i) => (
-                <tr key={c.code} className="border-t border-line text-center">
-                  <td className="py-2 text-start tabular-nums text-ink-soft">{i + 1}</td>
-                  <td className="text-start font-extrabold">{countryName(c.code, lang)}{c.code !== "??" ? <span className="ms-1 text-xs font-normal text-ink-soft" dir="ltr">{c.code}</span> : null}</td>
-                  <td className="tabular-nums font-extrabold">{c.users}</td>
-                  <td className="tabular-nums">{pct(c.users, s.total)}</td>
-                  <td className="tabular-nums">{c.active30}</td>
-                  <td className="tabular-nums">{c.paying}</td>
-                  <td className="tabular-nums">{c.ai}</td>
-                </tr>
-              ))}
-              {r.countries.length === 0 && <tr><td colSpan={7} className="py-6 text-center muted">{tr("لا بيانات بعد.", "No data yet.")}</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <CountryList countries={r.countries} total={s.total} />
         <p className="muted">{tr("الدولة تُستنتج من عنوان الاتصال وقت الدخول، ولا يُحفظ عنوان IP نفسه. المستخدمون القدامى يظهرون \"غير معروف\" إلى أن يفتحوا التطبيق مرة أخرى.", "The country is derived from the connection at sign-in; the IP address itself is never stored. Existing users show as Unknown until they next open the app.")}</p>
       </section>
       <section className="card space-y-3">
@@ -649,14 +758,7 @@ function MonitorAdmin() {
       </section>
       <section className="card space-y-3">
         <h2 className="h2">{tr("أسباب أخطاء 4xx (آخر 24 ساعة)", "Why requests got 4xx (last 24 h)")}</h2>
-        {!m.client_errors || m.client_errors.length === 0 ? <p className="muted">{tr("لا بيانات بعد. تظهر هنا الأسباب لكل مسار من الآن فصاعدًا.", "No data yet. Reasons per route appear here from now on.")}</p> : (
-          <ul className="divide-y divide-line text-sm">{m.client_errors.map((e, i) => (
-            <li key={i} className="py-2">
-              <div className="flex flex-wrap items-center gap-x-3"><span className="font-extrabold text-sun-600">{e.status}</span><span dir="ltr" className="font-bold">{e.route}</span><span className="muted tabular-nums">x{e.n}</span><span className="ms-auto text-xs text-ink-soft" dir="ltr">{ago(e.last_at, tr)}</span></div>
-              <p className="text-ink-soft"><span dir="ltr" className="font-bold">{e.code}</span>{CODE_MEANING[e.code] ? ` - ${tr(CODE_MEANING[e.code][0], CODE_MEANING[e.code][1])}` : ""}</p>
-            </li>))}
-          </ul>
-        )}
+        {!m.client_errors || m.client_errors.length === 0 ? <p className="muted">{tr("لا بيانات بعد. تظهر هنا الأسباب لكل مسار من الآن فصاعدًا.", "No data yet. Reasons per route appear here from now on.")}</p> : <ClientErrorGroups items={m.client_errors} />}
         <p className="muted">{tr("401 عادة جلسة منتهية أو زائر غير مسجّل، و429 حد التكرار، و400 بيانات غير صالحة. هذه أخطاء من جهة الطلب وليست أعطال سيرفر.", "401 is usually an expired session or a signed-out visitor, 429 the rate limit, 400 invalid input. These come from the request side, not server faults.")}</p>
       </section>
       <section className="card space-y-3">
@@ -672,25 +774,7 @@ function MonitorAdmin() {
       </section>
       <section className="card space-y-3">
         <h2 className="h2">{tr("المسارات (آخر 24 ساعة)", "Routes (last 24 h)")}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead><tr className="text-xs font-extrabold text-ink-soft"><th className="py-2 text-start">{tr("المسار", "Route")}</th><th>{tr("طلبات", "Requests")}</th><th>5xx</th><th>4xx</th><th>{tr("بطيء", "Slow")}</th><th>{tr("متوسط", "Avg")}</th><th>{tr("أقصى", "Max")}</th></tr></thead>
-            <tbody>
-              {m.routes.map((r) => (
-                <tr key={r.route} className="border-t border-line text-center">
-                  <td className="py-2 text-start font-bold" dir="ltr">{r.route}</td>
-                  <td className="tabular-nums">{r.n}</td>
-                  <td className={`tabular-nums ${r.e5xx ? "font-extrabold text-rose-600" : ""}`}>{r.e5xx}</td>
-                  <td className="tabular-nums">{r.e4xx}</td>
-                  <td className={`tabular-nums ${r.slow ? "font-extrabold text-sun-600" : ""}`}>{r.slow}</td>
-                  <td className="tabular-nums">{r.avg_ms ?? "-"} ms</td>
-                  <td className="tabular-nums text-ink-soft">{r.max_ms} ms</td>
-                </tr>
-              ))}
-              {m.routes.length === 0 && <tr><td colSpan={7} className="py-6 text-center muted">{tr("لا بيانات بعد: ستظهر بعد أول طلبات.", "No data yet: it appears after the first requests.")}</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <RouteList routes={m.routes} />
       </section>
       <section className="card space-y-3">
         <h2 className="h2">{tr("الذكاء الاصطناعي", "AI")}</h2>
