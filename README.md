@@ -182,7 +182,7 @@ Inside Pi, Healthy can reach Pioneers through the **Pi Notification Center** (`P
 
 ## Healthy AI
 
-The AI layer is a provider abstraction (`src/server/ai/provider.ts`). Provider, model and key come from environment variables and never reach the client. Default: **Meta Model API, `muse-ember-1.0`** (`AI_PROVIDER=meta`); `anthropic` and OpenAI-compatible providers are also supported. If no key is configured, the AI features report "not configured" and never fabricate output.
+The AI layer is a provider abstraction (`src/server/ai/provider.ts`). Provider, model and key come from environment variables and never reach the client. Default: **Meta Model API, `muse-ember-1.1`** (`AI_PROVIDER=meta`); `anthropic` and OpenAI-compatible providers are also supported. If no key is configured, the AI features report "not configured" and never fabricate output.
 
 How a request flows (`src/server/chef.ts`):
 

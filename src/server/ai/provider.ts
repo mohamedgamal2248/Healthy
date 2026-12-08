@@ -61,7 +61,7 @@ function toAnthropicMessage(m: AiMessage) {
 
 const provider = () => (process.env.AI_PROVIDER ?? "meta").toLowerCase();
 /** Meta Model API defaults to Muse Ember; other providers need AI_MODEL set explicitly. */
-const modelName = () => process.env.AI_MODEL || (provider() === "meta" ? "muse-ember-1.0" : "");
+const modelName = () => process.env.AI_MODEL || (provider() === "meta" ? "muse-ember-1.1" : "");
 
 export function aiConfigured(): boolean {
   return !!(process.env.AI_API_KEY && modelName());
