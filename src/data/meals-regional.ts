@@ -24,7 +24,7 @@ r(TW, "tw-dan-bing-egg-crepe", "breakfast", ["فطيرة البيض التايو
 
 r(HK, "hk-chicken-congee", "breakfast", ["جوك: عصيدة الأرز بالدجاج والجنزبيل", "Chicken and ginger congee (jook)"], 30, 310, 22, ["weight_loss", "low_salt", "diabetes_friendly"],
   ["شوربة أرز دافئة وخفيفة على المعدة مع بروتين الدجاج.", "A warm, gentle rice porridge with chicken protein."],
-  [["أرز", "Rice", "ربع كوب", "1/4 cup", "rice"], ["صدر دجاج", "Chicken breast", "١٠٠ جم", "100 g", "chicken"], ["جنزبيل", "Ginger", "شريحتان", "2 slices", "ginger"], ["بصل أخضر", "Spring onion", "عود مفروم", "1 stalk, chopped", "onion"], ["ماء أو مرق دجاج", "Water or chicken stock", "٣ أكواب", "3 cups"]],
+  [["أرز", "Rice", "ربع كوب", "1/4 cup", "rice"], ["صدر دجاج", "Chicken breast", "١٠٠ جم", "100 g", "chicken"], ["جنزبيل", "Ginger", "شريحتان", "2 slices", "ginger"], ["بصل أخضر", "Spring onion", "عود مفروم", "1 stalk, chopped", "onion"], ["ماء أو مرق دجاج بدون ملح", "Water or unsalted chicken stock", "٣ أكواب", "3 cups"]],
   [["اغسل الأرز وضعه مع الماء والجنزبيل في إناء على نار متوسطة.", "Rinse the rice and put it in a pot with the water and ginger over medium heat."], ["اتركه يغلي ثم خفّض النار واطهه ٢٠ دقيقة مع التقليب حتى يصبح كريميًا.", "Bring to a boil, lower the heat and cook 20 minutes, stirring, until creamy."], ["أضف الدجاج مقطعًا شرائح رفيعة واطهه ٥ دقائق حتى ينضج.", "Add the chicken in thin slices and cook 5 minutes until done."], ["قدّمه ساخنًا مع البصل الأخضر وقليل من الفلفل الأبيض.", "Serve hot with spring onion and a little white pepper."]]);
 
 r(JP, "jp-oyakodon-light", "lunch", ["أوياكودون: أرز بالدجاج والبيض", "Oyakodon: chicken and egg rice bowl"], 20, 480, 34, ["muscle_gain"],

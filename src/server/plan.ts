@@ -16,6 +16,7 @@ import { cautionsFor, hasMedicalFlag, DOCTOR_NOTE_AR, DOCTOR_NOTE_EN } from "./a
 import { AI_LIMITS, PLAN_REGENERATE_COST } from "@/config/pricing";
 import { effectiveStreak } from "@/lib/streak";
 import { loadStreak, recentCompletedCount } from "./challenges";
+import { ensureSeeded } from "./seed";
 
 export type StoredPlan = {
   id: string; week_start: string; daily_calorie_target: number; daily_water_target: number; adjustment_kcal: number; created_at: string;
@@ -55,6 +56,7 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
   const calorieTarget = dailyCalories(input); // never below 1,200 kcal
   const water = dailyWaterCups(input.weightKg);
 
+  await ensureSeeded(); // a deploy that grew the catalogue must not plan from the old set
   const allMeals = must(await db().from("hl_meals").select("id,meal_type,name_ar,name_en,calories,protein_g,tags,cuisine,region,ingredients,ingredient_keys").eq("active", true)) as PlanMealRef[];
   // Default plan: the affordable Egyptian set only. International / premium meals only when the user opted in.
   // Allergies and disliked foods are honoured here too (same matcher the AI uses): a plan must never contain them.

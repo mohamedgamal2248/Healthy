@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { applyCompletion, effectiveStreak, freezeAvailable, isFrozen, streakBadges, type StreakState } from "../src/lib/streak";
 import { addDays, weekStart, localDate } from "../src/lib/dates";
 import { dailyCalories, clampCalories, weeklyAdjustment } from "../src/lib/nutrition";
-import { buildWeekPlan, SNACKS } from "../src/lib/planner";
+import { buildWeekPlan, SNACKS, planPool, requiredTags } from "../src/lib/planner";
+import { violatesPrefs, prefsFromProfile } from "../src/server/ai/context";
 import { MEAL_SEEDS } from "../src/data/meals";
 import { paymentMismatch, memoFor, completedProperly } from "../src/server/payment-verify";
 import { isRefusalRequest, normalizeText, outputIsSafe } from "../src/server/ai/safety";
@@ -46,10 +47,10 @@ test("calories never go below 1,200 even for aggressive inputs", () => {
   assert.ok(weeklyAdjustment("lose", 80, 80, -300) >= -300);
 });
 
-test("catalogue: 185 meals (70 Egyptian, 115 international), no emoji, no forbidden words, keys valid", async () => {
-  assert.equal(MEAL_SEEDS.length, 185);
+test("catalogue: 226 meals (70 Egyptian, 156 international), no emoji, no forbidden words, keys valid", async () => {
+  assert.equal(MEAL_SEEDS.length, 226);
   assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "egyptian").length, 70);
-  assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "international").length, 115);
+  assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "international").length, 156);
   const forbidden = ["خنزير", "نبيذ", "كحول", "حلال", "حرام", "halal", "haram", "pork", "bacon", "wine", "beer", "mirin", "sake", "gelatin", "ham", "lard", "pepperoni", "prosciutto", "chorizo", "salami", "rum", "vodka", "whisky", "brandy", "liqueur", "alcohol", "خمر", "نبيذ", "بيرة", "لارد", "سلامي", "بيبروني"];
   for (const m of MEAL_SEEDS) { const words = JSON.stringify(m).toLowerCase().split(/[^\p{L}]+/u); for (const f of forbidden) assert.ok(!words.includes(f), `${m.id}: ${f}`); }
   const { INGREDIENT_MAP } = await import("../src/data/ingredients");
@@ -59,7 +60,7 @@ test("catalogue: 185 meals (70 Egyptian, 115 international), no emoji, no forbid
     assert.ok(m.steps.length >= 3 && m.ingredients.length >= 3 && m.calories > 0 && m.protein_g > 0, m.id);
     assert.ok(!emoji.test(JSON.stringify(m)), m.id);
   }
-  assert.equal(new Set(MEAL_SEEDS.map((m) => m.id)).size, 185);
+  assert.equal(new Set(MEAL_SEEDS.map((m) => m.id)).size, 226);
   assert.ok(CHALLENGE_SEEDS.length >= 14);
 });
 
@@ -1428,4 +1429,38 @@ test("meal validator: reports bad numbers, duplicates, near-duplicates and missi
   assert.ok(checks([base], {}).includes("translation"), "no English");
   assert.ok(checks([{ ...base, ingredients: [...base.ingredients, { item: "bacon", qty: "1" }] }]).includes("halal"));
   assert.ok(checks([{ ...base, tags: ["vegetarian"] }]).includes("structure"), "vegetarian with chicken");
+});
+
+test("meal validator: health tags must be earned (no sugar for diabetes_friendly, no salty sauces for low_salt)", () => {
+  const base = MEAL_SEEDS.find((m) => m.id === "vn-goi-ga-chicken-salad")!;
+  const en = MEALS_EN[base.id];
+  const tagIssues = (m: typeof base, e = en) => validateCatalogue([m], { [m.id]: e }).filter((i) => i.check === "tags").map((i) => i.message);
+  assert.deepEqual(tagIssues(base), []);
+  const withSauce = { ...en, ingredients: [...en.ingredients, { item: "Fish sauce", qty: "1 tsp" }] };
+  assert.ok(tagIssues({ ...base, ingredients: [...base.ingredients, { item: "صلصة السمك", qty: "١" }] }, withSauce).some((x) => x.includes("low_salt")));
+  const withHoney = { ...en, ingredients: [...en.ingredients, { item: "Honey", qty: "1 tbsp" }] };
+  assert.ok(tagIssues({ ...base, ingredients: [...base.ingredients, { item: "عسل", qty: "١" }] }, withHoney).some((x) => x.includes("diabetes_friendly")));
+  assert.ok(tagIssues({ ...base, calories: 750 }).some((x) => x.includes("600")));
+  assert.ok(tagIssues({ ...base, protein_g: 5 }).some((x) => x.includes("protein")));
+  // Olive oil and unsalted stock are fine; olives and ready-made stock are not.
+  const ok = { ...en, ingredients: [...en.ingredients, { item: "Olive oil", qty: "1 tsp" }, { item: "Unsalted chicken stock", qty: "1 cup" }] };
+  assert.deepEqual(tagIssues({ ...base, ingredients: [...base.ingredients, { item: "زيت", qty: "١" }, { item: "مرق", qty: "١" }] }, ok), []);
+});
+
+test("regional plans: users with diabetes and/or hypertension get a full week from the catalogue in every region, with or without one allergy", () => {
+  const meals = MEAL_SEEDS.map((m) => ({ id: m.id, meal_type: m.meal_type, name_ar: m.name_ar, name_en: m.name_en, calories: m.calories, protein_g: m.protein_g, tags: m.tags as string[], cuisine: m.cuisine, region: m.region, ingredients: m.ingredients, ingredient_keys: [...new Set(m.ingredients.map((i) => i.key).filter(Boolean) as string[])] }));
+  for (const region of ["usa", "east_asia", "sea", "india", "world"])
+    for (const conditions of [["diabetes"], ["hypertension"], ["diabetes", "hypertension"]])
+      for (const allergy of [null, "nuts", "dairy", "eggs", "gluten", "seafood", "sesame"]) {
+        const prefs = prefsFromProfile({ allergies: allergy ? [allergy] : [] });
+        const exclude = (t: string) => !!violatesPrefs(t, prefs);
+        const pool = planPool(meals, false, region).filter((m) => !exclude(`${m.name_ar} ${m.name_en} ${(m.ingredients ?? []).map((i) => i.item).join(" ")} ${(m.ingredient_keys ?? []).join(" ")}`));
+        const plan = buildWeekPlan({ meals: pool, calorieTarget: 1800, conditions, goal: "lose", weekStart: "2026-12-14", seed: `${region}-${conditions.join()}-${allergy}`, weightKg: 75, exclude });
+        assert.equal(plan.gaps.length, 0, `${region} ${conditions.join("+")} ${allergy ?? "no allergy"}`);
+        for (const d of plan.days) for (const s of d.slots.filter((x) => x.type !== "snack")) {
+          const m = meals.find((x) => x.id === s.meal_id)!;
+          assert.equal(m.region, region, `${s.meal_id} is from the user's region`);
+          assert.ok(requiredTags(conditions).every((t) => m.tags.includes(t)), `${s.meal_id} carries the condition tags`);
+        }
+      }
 });

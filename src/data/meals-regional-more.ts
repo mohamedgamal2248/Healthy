@@ -66,7 +66,7 @@ r(US, "us-garlic-shrimp-cauliflower-rice", "dinner", ["جمبري بالثوم �
 // ============================================================ EAST ASIA
 r(HK, "hk-chicken-macaroni-soup", "breakfast", ["شوربة المكرونة بالدجاج على طريقة هونغ كونغ", "Hong Kong chicken macaroni soup"], 20, 360, 26, ["budget", "low_salt"],
   ["فطار شعبي في هونغ كونغ، هنا بالدجاج بدل اللحم المصنّع: دافئ وخفيف.", "A Hong Kong café breakfast, made here with chicken instead of processed meat: warm and light."],
-  [["مكرونة قصيرة", "Short macaroni", "٤٠ جم (جاف)", "40 g (dry)", "pasta"], ["صدر دجاج", "Chicken breast", "٨٠ جم شرائح", "80 g, sliced", "chicken"], ["بسلة", "Peas", "ربع كوب", "1/4 cup", "peas"], ["جزر", "Carrot", "ربع حبة مقطعة", "1/4, diced", "carrot"], ["مرق دجاج", "Chicken stock", "كوبان", "2 cups"]],
+  [["مكرونة قصيرة", "Short macaroni", "٤٠ جم (جاف)", "40 g (dry)", "pasta"], ["صدر دجاج", "Chicken breast", "٨٠ جم شرائح", "80 g, sliced", "chicken"], ["بسلة", "Peas", "ربع كوب", "1/4 cup", "peas"], ["جزر", "Carrot", "ربع حبة مقطعة", "1/4, diced", "carrot"], ["مرق دجاج بدون ملح", "Unsalted chicken stock", "كوبان", "2 cups"]],
   [["اسلق المكرونة حسب التعليمات وصفّها.", "Boil the macaroni as directed and drain."], ["اغلِ المرق مع الجزر ٥ دقائق.", "Simmer the stock with the carrot for 5 minutes."], ["أضف الدجاج والبسلة واطهه ٥ دقائق حتى ينضج الدجاج.", "Add the chicken and peas and cook 5 minutes until the chicken is done."], ["ضع المكرونة في طبق وصبّ الشوربة فوقها.", "Put the macaroni in a bowl and pour the soup over."]]);
 
 r(TW, "tw-savory-soy-milk", "breakfast", ["شوربة حليب الصويا المالحة التايوانية", "Taiwanese savoury soy milk soup"], 10, 300, 17, ["vegetarian", "budget", "diabetes_friendly"],

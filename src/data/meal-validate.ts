@@ -3,7 +3,7 @@ import { INGREDIENT_MAP, MEAL_TAGS } from "./ingredients";
 import { regionOfOrigin, type MealSeed } from "./meal-types";
 
 type MealEn = { ingredients: { item: string; qty: string }[]; steps: string[] };
-export type MealIssue = { id: string; check: "halal" | "numbers" | "duplicate" | "translation" | "structure"; message: string };
+export type MealIssue = { id: string; check: "halal" | "numbers" | "duplicate" | "translation" | "structure" | "tags"; message: string };
 
 /** English words that make a dish non-halal (pork, alcohol, gelatin and cooking alcohols common in Asian recipes). Matched as whole words. */
 export const FORBIDDEN_EN = [
@@ -46,6 +46,28 @@ export function forbiddenTerms(text: string): string[] {
 }
 
 const AR = /[؀-ۿ]/;
+/**
+ * Health tags are claims, so each one has a rule a meal must meet (checked on the English ingredient list).
+ * diabetes_friendly: no added sugar or sweet sauce, at most 600 kcal, at least 15% of energy from protein.
+ * low_salt: no salty sauces, pickles or salty processed foods (olive oil is fine; olives are not).
+ */
+export const SWEET = /\b(honey|sugar|syrup|molasses|jam|ketchup|sweet soy|kecap manis|condensed milk|sweetened|dates|raisins|caramel)\b/i;
+export const SALTY = /\b(soy sauce|fish sauce|oyster sauce|kimchi|pickled?|pickles|olives?(?! oil)|feta|cheddar|parmesan|halloumi|stock cube|bouillon|miso|salted|anchov\w*|sambal|ketchup|mustard|tuna|sausage|cured|smoked|kecap|(?<!unsalted )(?:chicken|vegetable|beef) stock)\b/i;
+export function tagProblems(m: MealSeed, ingredientsEn: string): string[] {
+  const out: string[] = [];
+  if (m.tags.includes("diabetes_friendly")) {
+    const sweet = ingredientsEn.match(SWEET);
+    if (sweet) out.push(`diabetes_friendly but has "${sweet[0]}"`);
+    if (m.calories > 600) out.push(`diabetes_friendly but ${m.calories} kcal (max 600)`);
+    if ((m.protein_g * 4) / m.calories < 0.15) out.push(`diabetes_friendly but only ${Math.round((400 * m.protein_g) / m.calories)}% energy from protein (min 15%)`);
+  }
+  if (m.tags.includes("low_salt")) {
+    const salty = ingredientsEn.match(SALTY);
+    if (salty) out.push(`low_salt but has "${salty[0]}"`);
+  }
+  return out;
+}
+
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const TAGS = new Set<string>(MEAL_TAGS.map((t) => t.key));
 
@@ -87,6 +109,9 @@ export function validateCatalogue(meals: MealSeed[], en: Record<string, MealEn>)
       if (!m.origin_ar || !m.origin_en) add(m.id, "structure", "international dish without origin");
       else if (m.region !== regionOfOrigin(m.origin_en)) add(m.id, "structure", `region ${m.region} does not match origin ${m.origin_en}`);
     }
+
+    // Health tags must be earned (rules above).
+    if (t) for (const msg of tagProblems(m, t.ingredients.map((i) => i.item).join("; "))) add(m.id, "tags", msg);
 
     // Translation: complete Arabic and English, same shape.
     if (!AR.test(m.name_ar) || !AR.test(m.why_ar)) add(m.id, "translation", "Arabic name or description missing");
