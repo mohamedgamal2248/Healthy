@@ -54,7 +54,9 @@ export function requiredTags(conditions: string[]): string[] {
 /** Portions stay realistic: three-quarters to one and a half servings. Bigger targets get snacks, never triple plates. */
 export const STEP = 0.25, MIN_SERV = 0.75, MAX_SERV = 1.5;
 
-/** Simple, cheap Egyptian snacks used to reach high calorie targets without oversized portions. Halal, no nuts. */
+/** Simple, cheap snacks used to reach high calorie targets without oversized portions. Halal, no nuts.
+ *  The denser ones at the end carry both health tags and avoid most allergens, so users with diabetes or high
+ *  blood pressure can still reach a high target. `npm run validate:meals` checks every tag is earned. */
 type Snack = { id: string; name_ar: string; name_en: string; calories: number; protein_g: number; tags: string[] };
 export const SNACKS: Snack[] = [
   { id: "snack-yogurt-banana", name_ar: "زبادي بالموز", name_en: "Yogurt with banana", calories: 230, protein_g: 10, tags: ["low_salt"] },
@@ -73,9 +75,23 @@ export const SNACKS: Snack[] = [
   { id: "snack-eggs-veg", name_ar: "بيضتين مسلوقتين مع طماطم وخيار", name_en: "Two boiled eggs with tomato and cucumber", calories: 190, protein_g: 13, tags: ["diabetes_friendly", "low_salt"] },
   { id: "snack-oats-yogurt", name_ar: "زبادي بالشوفان والقرفة بدون سكر", name_en: "Yogurt with oats and cinnamon, no added sugar", calories: 260, protein_g: 13, tags: ["diabetes_friendly", "low_salt"] },
   { id: "snack-foul-sandwich", name_ar: "ساندوتش فول صغير", name_en: "Small foul sandwich", calories: 300, protein_g: 12, tags: ["diabetes_friendly"] },
+  { id: "snack-chicken-rice-bowl", name_ar: "طبق صغير رز بني مع فراخ مشوية وخضار", name_en: "Small bowl of brown rice with grilled chicken and vegetables", calories: 420, protein_g: 30, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-chicken-potato", name_ar: "فراخ مشوية مع بطاطس مسلوقة وسلطة خضرا", name_en: "Grilled chicken with a boiled potato and green salad", calories: 380, protein_g: 30, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-chickpea-salad", name_ar: "سلطة حمص الشام بالطماطم والخيار والبقدونس وزيت الزيتون", name_en: "Chickpea salad with tomato, cucumber, parsley and olive oil", calories: 330, protein_g: 13, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-lentil-salad", name_ar: "سلطة عدس بجبة بالبصل والليمون وزيت الزيتون", name_en: "Brown lentil salad with onion, lemon and olive oil", calories: 310, protein_g: 16, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-white-bean-salad", name_ar: "سلطة فاصوليا بيضا بالطماطم والبقدونس والليمون", name_en: "White bean salad with tomato, parsley and lemon", calories: 300, protein_g: 15, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-chicken-veg-soup", name_ar: "طبق شوربة فراخ بالخضار وبطاطساية صغيرة معمولة في البيت", name_en: "Homemade chicken and vegetable soup with a small potato", calories: 260, protein_g: 24, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-eggs-potato", name_ar: "بيضتين مسلوقتين مع بطاطس مسلوقة وسلطة", name_en: "Two boiled eggs with a boiled potato and salad", calories: 330, protein_g: 15, tags: ["diabetes_friendly", "low_salt"] },
+  { id: "snack-yogurt-oats-apple", name_ar: "زبادي سادة بالشوفان وتفاحة مقطعة بدون سكر", name_en: "Plain yogurt with oats and a diced apple, no added sugar", calories: 340, protein_g: 15, tags: ["diabetes_friendly", "low_salt"] },
 ];
-/** At most this many snacks per day (more only for very high targets). */
-const maxSnacks = (target: number) => Math.min(6, 3 + Math.max(0, Math.ceil((target - 2900) / 350)));
+/** At most this many snacks per day (more only for very high targets). Users with diabetes or high blood pressure get
+ *  one more: their tagged meals are lighter, and spreading food over smaller meals suits them anyway. */
+const maxSnacks = (target: number, constrained = false) => Math.min(6, 3 + (constrained ? 1 : 0) + Math.max(0, Math.ceil((target - 2900) / 350)));
+/** A protein-rich snack plate (chicken etc.) is "heavy": at most one a day, and only while the day stays near its protein target. */
+const HEAVY_SNACK_PROTEIN = 24;
+const fitsProtein = (slots: PlanSlot[], x: { protein_g: number }, protCap: number) =>
+  x.protein_g < HEAVY_SNACK_PROTEIN ||
+  (!slots.some((y) => y.type === "snack" && y.protein_g >= HEAVY_SNACK_PROTEIN) && slots.reduce((n, y) => n + y.protein_g, 0) + x.protein_g <= protCap);
 /** Daily protein target (g) for a body weight and goal: 1.4-1.8 g/kg, the common range for active adults. */
 export function proteinTarget(weightKg: number, goal: string): number {
   const perKg = goal === "gain" ? 1.8 : goal === "lose" ? 1.6 : 1.4;
@@ -159,13 +175,15 @@ export function buildWeekPlan(opts: { meals: PlanMealRef[]; calorieTarget: numbe
     prevDay = today;
     // Fill what the capped portions cannot reach with simple snacks (closest fit first, never the same one twice a day).
     const snackPool = SNACKS.filter((x) => req.every((t) => x.tags.includes(t)) && !opts.exclude?.(`${x.name_ar} ${x.name_en}`));
-    const MAX_SNACKS = maxSnacks(target);
+    const MAX_SNACKS = maxSnacks(target, req.length > 0);
+    // Users with conditions have fewer snacks to choose from, so they may go a little further above their protein target.
+    const protCap = protTarget * (req.length > 0 ? 1.4 : 1.25);
     for (let k = 0; k < MAX_SNACKS; k++) {
       const reach = slots.reduce((n, x) => n + (x.type === "snack" ? x.calories : x.calories * (MAX_SERV / x.servings)), 0); // what this day could reach at most
       if (reach >= target * 1.02) break;
       const gap = Math.max(150, (target * 1.02 - reach) / (MAX_SNACKS - k));
       const pick = snackPool
-        .filter((x) => !slots.some((y) => y.meal_id === x.id))
+        .filter((x) => !slots.some((y) => y.meal_id === x.id) && fitsProtein(slots, x, protCap))
         .map((x) => ({ x, score: Math.abs(x.calories - gap) + Math.max(0, x.protein_g - 10) * 4 + (used.get(x.id) ?? 0) * 25 + (hash(`${opts.seed}:${d}:${x.id}`) % 40) }))
         .sort((a, b) => a.score - b.score)[0];
       if (!pick) break;
@@ -180,7 +198,7 @@ export function buildWeekPlan(opts: { meals: PlanMealRef[]; calorieTarget: numbe
       const snacks = slots.filter((x) => x.type === "snack").sort((a, b) => a.calories - b.calories);
       const light = snacks[0];
       if (!light) break;
-      const denser = snackPool.filter((x) => x.calories > light.calories && !slots.some((y) => y.meal_id === x.id)).sort((a, b) => Math.abs(a.calories - light.calories - (target - now)) - Math.abs(b.calories - light.calories - (target - now)))[0];
+      const denser = snackPool.filter((x) => x.calories > light.calories && !slots.some((y) => y.meal_id === x.id) && fitsProtein(slots.filter((y) => y !== light), x, protCap)).sort((a, b) => Math.abs(a.calories - light.calories - (target - now)) - Math.abs(b.calories - light.calories - (target - now)))[0];
       if (!denser) break;
       Object.assign(light, { meal_id: denser.id, name_ar: denser.name_ar, name_en: denser.name_en, calories: denser.calories, protein_g: denser.protein_g });
       rebalanceDay(slots, target);

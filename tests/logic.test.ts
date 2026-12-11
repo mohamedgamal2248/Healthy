@@ -948,7 +948,7 @@ test("plan: allergies and dislikes are excluded and diabetic + low-salt users st
   const plan = buildWeekPlan({ meals, exclude, calorieTarget: 1900, conditions: [], goal: "lose", weekStart: "2026-11-28", seed: "t", weightKg: 80 });
   for (const d of plan.days) for (const s of d.slots) assert.equal(exclude(`${s.name_ar} ${s.name_en}`), false, s.name_en);
   const both = SNACKS.filter((s) => s.tags.includes("diabetes_friendly") && s.tags.includes("low_salt"));
-  assert.ok(both.length >= 4);
+  assert.ok(both.length >= 12, "enough snacks carry both health tags to reach high targets");
 });
 
 test("a malformed id in the URL is a 404, not a 500", async () => {
@@ -1402,7 +1402,7 @@ test("Plus look: accent colours exist, the profile fields are Plus-gated, and th
   assert.match(readFileSync("src/components/Plus.tsx", "utf8"), /export const AVATARS/);
 });
 
-import { forbiddenTerms, validateCatalogue } from "../src/data/meal-validate";
+import { forbiddenTerms, validateCatalogue, validateSnacks } from "../src/data/meal-validate";
 test("meal validator: the whole catalogue passes, and the regions with most users have at least 8 dishes per meal", () => {
   assert.deepEqual(validateCatalogue(MEAL_SEEDS, MEALS_EN), []);
   for (const region of ["usa", "east_asia", "sea"]) for (const t of ["breakfast", "lunch", "dinner"])
@@ -1463,4 +1463,30 @@ test("regional plans: users with diabetes and/or hypertension get a full week fr
           assert.ok(requiredTags(conditions).every((t) => m.tags.includes(t)), `${s.meal_id} carries the condition tags`);
         }
       }
+});
+
+test("snacks pass the same checks as meals: halal, sane numbers, both languages, health tags earned", () => {
+  assert.deepEqual(validateSnacks(SNACKS), []);
+  const bad = validateSnacks([{ id: "snack-x", name_ar: "تمر باللبن", name_en: "Dates with milk", calories: 320, protein_g: 9, tags: ["diabetes_friendly"] }]);
+  assert.ok(bad.some((i) => i.check === "tags" && /dates/i.test(i.message)));
+});
+
+test("high calorie targets: users with diabetes and/or hypertension still reach their target every day (regions x allergies)", () => {
+  const meals = MEAL_SEEDS.map((m) => ({ id: m.id, meal_type: m.meal_type, name_ar: m.name_ar, name_en: m.name_en, calories: m.calories, protein_g: m.protein_g, tags: m.tags as string[], cuisine: m.cuisine, region: m.region, ingredients: m.ingredients, ingredient_keys: [...new Set(m.ingredients.map((i) => i.key).filter(Boolean) as string[])] }));
+  for (const region of ["egypt", "usa", "east_asia", "sea", "india", "world"])
+    for (const target of [2400, 2800, 3200])
+      for (const conditions of [["diabetes"], ["hypertension"], ["diabetes", "hypertension"]])
+        for (const allergy of [null, "dairy", "gluten", "seafood"]) {
+          const prefs = prefsFromProfile({ allergies: allergy ? [allergy] : [] });
+          const exclude = (t: string) => !!violatesPrefs(t, prefs);
+          const pool = planPool(meals, false, region).filter((m) => !exclude(`${m.name_ar} ${m.name_en} ${(m.ingredients ?? []).map((i) => i.item).join(" ")} ${(m.ingredient_keys ?? []).join(" ")}`));
+          const plan = buildWeekPlan({ meals: pool, calorieTarget: target, conditions, goal: "gain", weekStart: "2026-12-14", seed: `${region}-${target}-${conditions.join()}-${allergy}`, weightKg: 80, exclude });
+          const need = requiredTags(conditions);
+          for (const d of plan.days) {
+            const snacks = d.slots.filter((s) => s.type === "snack");
+            assert.ok(snacks.every((s) => { const x = SNACKS.find((y) => y.id === s.meal_id)!; return need.every((t) => x.tags.includes(t)) && !exclude(`${x.name_ar} ${x.name_en}`); }), "snacks respect conditions and allergies");
+            assert.ok(snacks.length <= 5);
+            assert.ok(d.total_kcal >= target * 0.9, `${region} ${conditions} ${allergy} ${target}: ${d.total_kcal}`);
+          }
+        }
 });

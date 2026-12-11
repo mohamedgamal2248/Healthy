@@ -51,9 +51,9 @@ const AR = /[؀-ۿ]/;
  * diabetes_friendly: no added sugar or sweet sauce, at most 600 kcal, at least 15% of energy from protein.
  * low_salt: no salty sauces, pickles or salty processed foods (olive oil is fine; olives are not).
  */
-export const SWEET = /\b(honey|sugar|syrup|molasses|jam|ketchup|sweet soy|kecap manis|condensed milk|sweetened|dates|raisins|caramel)\b/i;
+export const SWEET = /\b(?<!\bno (?:added )?)(?<!\bwithout (?:added )?)(honey|sugar|syrup|molasses|jam|ketchup|sweet soy|kecap manis|condensed milk|sweetened|dates|raisins|caramel)\b/i;
 export const SALTY = /\b(soy sauce|fish sauce|oyster sauce|kimchi|pickled?|pickles|olives?(?! oil)|feta|cheddar|parmesan|halloumi|stock cube|bouillon|miso|salted|anchov\w*|sambal|ketchup|mustard|tuna|sausage|cured|smoked|kecap|(?<!unsalted )(?:chicken|vegetable|beef) stock)\b/i;
-export function tagProblems(m: MealSeed, ingredientsEn: string): string[] {
+export function tagProblems(m: { tags: readonly string[]; calories: number; protein_g: number }, ingredientsEn: string): string[] {
   const out: string[] = [];
   if (m.tags.includes("diabetes_friendly")) {
     const sweet = ingredientsEn.match(SWEET);
@@ -154,6 +154,27 @@ function similarity(a: Set<string>, b: Set<string>): number {
 }
 
 /** Meals per region and meal type, for the report. */
+type SnackSeed = { id: string; name_ar: string; name_en: string; calories: number; protein_g: number; tags: string[] };
+
+/** Same rules for the planner's snacks: halal, sane numbers, Arabic + English name, and health tags earned from the English name. */
+export function validateSnacks(snacks: SnackSeed[]): MealIssue[] {
+  const issues: MealIssue[] = [];
+  const add = (id: string, check: MealIssue["check"], message: string) => issues.push({ id, check, message });
+  const ids = new Set<string>();
+  for (const x of snacks) {
+    if (!x.id.startsWith("snack-")) add(x.id, "structure", "snack id must start with snack-");
+    if (ids.has(x.id)) add(x.id, "duplicate", "id used twice");
+    ids.add(x.id);
+    for (const t of forbiddenTerms(`${x.name_ar} ${x.name_en}`)) add(x.id, "halal", `contains "${t}"`);
+    if (x.calories < 100 || x.calories > 500) add(x.id, "numbers", `${x.calories} kcal (snacks stay 100-500)`);
+    if (x.protein_g * 4 > x.calories) add(x.id, "numbers", "protein energy above total calories");
+    for (const t of x.tags) if (!TAGS.has(t)) add(x.id, "structure", `unknown tag ${t}`);
+    for (const msg of tagProblems(x, x.name_en)) add(x.id, "tags", msg);
+    if (!AR.test(x.name_ar) || AR.test(x.name_en)) add(x.id, "translation", "needs an Arabic and an English name");
+  }
+  return issues;
+}
+
 export function coverage(meals: MealSeed[]): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {};
   for (const m of meals) {
