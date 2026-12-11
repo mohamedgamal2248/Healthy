@@ -46,10 +46,10 @@ test("calories never go below 1,200 even for aggressive inputs", () => {
   assert.ok(weeklyAdjustment("lose", 80, 80, -300) >= -300);
 });
 
-test("catalogue: 155 meals (70 Egyptian, 85 international), no emoji, no forbidden words, keys valid", async () => {
-  assert.equal(MEAL_SEEDS.length, 155);
+test("catalogue: 185 meals (70 Egyptian, 115 international), no emoji, no forbidden words, keys valid", async () => {
+  assert.equal(MEAL_SEEDS.length, 185);
   assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "egyptian").length, 70);
-  assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "international").length, 85);
+  assert.equal(MEAL_SEEDS.filter((m) => m.cuisine === "international").length, 115);
   const forbidden = ["خنزير", "نبيذ", "كحول", "حلال", "حرام", "halal", "haram", "pork", "bacon", "wine", "beer", "mirin", "sake", "gelatin", "ham", "lard", "pepperoni", "prosciutto", "chorizo", "salami", "rum", "vodka", "whisky", "brandy", "liqueur", "alcohol", "خمر", "نبيذ", "بيرة", "لارد", "سلامي", "بيبروني"];
   for (const m of MEAL_SEEDS) { const words = JSON.stringify(m).toLowerCase().split(/[^\p{L}]+/u); for (const f of forbidden) assert.ok(!words.includes(f), `${m.id}: ${f}`); }
   const { INGREDIENT_MAP } = await import("../src/data/ingredients");
@@ -59,7 +59,7 @@ test("catalogue: 155 meals (70 Egyptian, 85 international), no emoji, no forbidd
     assert.ok(m.steps.length >= 3 && m.ingredients.length >= 3 && m.calories > 0 && m.protein_g > 0, m.id);
     assert.ok(!emoji.test(JSON.stringify(m)), m.id);
   }
-  assert.equal(new Set(MEAL_SEEDS.map((m) => m.id)).size, 155);
+  assert.equal(new Set(MEAL_SEEDS.map((m) => m.id)).size, 185);
   assert.ok(CHALLENGE_SEEDS.length >= 14);
 });
 
@@ -1399,4 +1399,33 @@ test("Plus look: accent colours exist, the profile fields are Plus-gated, and th
   assert.match(me, /accent: plusOn \?/);
   assert.match(readFileSync("supabase/migrations/0032_plus_style.sql", "utf8"), /accent[\s\S]*avatar/);
   assert.match(readFileSync("src/components/Plus.tsx", "utf8"), /export const AVATARS/);
+});
+
+import { forbiddenTerms, validateCatalogue } from "../src/data/meal-validate";
+test("meal validator: the whole catalogue passes, and the regions with most users have at least 8 dishes per meal", () => {
+  assert.deepEqual(validateCatalogue(MEAL_SEEDS, MEALS_EN), []);
+  for (const region of ["usa", "east_asia", "sea"]) for (const t of ["breakfast", "lunch", "dinner"])
+    assert.ok(MEAL_SEEDS.filter((m) => m.region === region && m.meal_type === t).length >= 8, `${region} ${t}`);
+});
+
+test("meal validator: catches pork, alcohol and gelatin in English and Arabic, without false alarms", () => {
+  for (const bad of ["pork belly", "Bacon bits", "a splash of mirin", "1 tbsp sake", "Shaoxing wine", "char siu", "gelatine sheets", "rum raisin",
+    "لحم خنزير", "بالخنزير", "والنبيذ", "ملعقة ميرين", "لحم مقدد", "جيلاتين", "halal chicken", "دجاج حلال"])
+    assert.ok(forbiddenTerms(bad).length > 0, bad);
+  for (const ok of ["ginger", "hamburger bun", "Hampshire", "rump steak", "drumstick", "sesame", "خميرة", "عجين مخمر", "كيمتشي المخمر", "ديك رومي", "بيرغر", "جبنة"])
+    assert.deepEqual(forbiddenTerms(ok), [], ok);
+});
+
+test("meal validator: reports bad numbers, duplicates, near-duplicates and missing translations", () => {
+  const base = MEAL_SEEDS.find((m) => m.id === "th-larb-gai")!;
+  const en = { [base.id]: MEALS_EN[base.id] };
+  const checks = (meals: typeof MEAL_SEEDS, e = en) => validateCatalogue(meals, e).map((i) => i.check);
+  assert.deepEqual(checks([base]), []);
+  assert.ok(checks([{ ...base, calories: 1200 }]).includes("numbers"), "too many calories");
+  assert.ok(checks([{ ...base, protein_g: 90 }]).includes("numbers"), "protein above 60% of calories");
+  assert.ok(checks([base, base]).includes("duplicate"), "same id twice");
+  assert.ok(checks([base, { ...base, id: "th-larb-gai-2", name_ar: "لارب دجاج" }], { ...en, "th-larb-gai-2": en[base.id] }).includes("duplicate"), "same dish, new id");
+  assert.ok(checks([base], {}).includes("translation"), "no English");
+  assert.ok(checks([{ ...base, ingredients: [...base.ingredients, { item: "bacon", qty: "1" }] }]).includes("halal"));
+  assert.ok(checks([{ ...base, tags: ["vegetarian"] }]).includes("structure"), "vegetarian with chicken");
 });

@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
     "test": "tsx --test tests/*.test.ts",
-    "e2e": "playwright test -c e2e --trace off"
+    "e2e": "playwright test -c e2e --trace off",
+    "validate:meals": "tsx scripts/validate-meals.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

@@ -1,25 +1,11 @@
 // Regional meal packs (East Asia, USA, India, South-East Asia): original nutrition content written for Healthy.
 // Every dish is bilingual (Arabic + English) in ONE place, carries its country, and uses no pork, no alcohol and no gelatin.
 // Calories / protein are per one serving and approximate. Ingredient tuple: [Arabic, English, Arabic qty, English qty, key?].
-import type { MealTag } from "./ingredients";
-import { regionOfOrigin, type MealType, type MealSeed } from "./meal-types";
+import { regionalPack, type Pair } from "./meal-types";
 
-type Ing = [string, string, string, string, string?];
-type Pair = [string, string];
-type MealEn = { ingredients: { item: string; qty: string }[]; steps: string[] };
-
-const SEEDS: MealSeed[] = [];
-export const MEALS_EN_REGIONAL: Record<string, MealEn> = {};
-
-function r(origin: Pair, id: string, meal_type: MealType, name: Pair, time_min: number, calories: number, protein_g: number, tags: MealTag[], why: Pair, ings: Ing[], steps: Pair[]) {
-  SEEDS.push({
-    cuisine: "international", region: regionOfOrigin(origin[1]), origin_ar: origin[0], origin_en: origin[1], id, meal_type, name_ar: name[0], name_en: name[1], time_min, calories, protein_g,
-    why_ar: why[0], why_en: why[1], tags,
-    ingredients: ings.map(([item, , qty, , key]) => ({ item, qty, ...(key ? { key } : {}) })),
-    steps: steps.map((s) => s[0]),
-  });
-  MEALS_EN_REGIONAL[id] = { ingredients: ings.map(([, item, , qty]) => ({ item, qty })), steps: steps.map((s) => s[1]) };
-}
+const pack = regionalPack();
+const r = pack.add;
+export const MEALS_EN_REGIONAL = pack.en;
 
 const KR: Pair = ["كوريا", "Korea"], JP: Pair = ["اليابان", "Japan"], CN: Pair = ["الصين", "China"], HK: Pair = ["هونغ كونغ", "Hong Kong"], TW: Pair = ["تايوان", "Taiwan"];
 const US: Pair = ["أمريكا", "USA"], IN: Pair = ["الهند", "India"];
@@ -254,4 +240,4 @@ r(VN, "vn-lemongrass-beef-salad", "dinner", ["سلطة اللحمة المشوي
   [["لحمة بقري شرائح", "Lean beef slices", "١٢٠ جم", "120 g", "beef"], ["خس", "Lettuce", "٢ كوب", "2 cups", "lettuce"], ["خيار", "Cucumber", "نصف حبة", "1/2", "cucumber"], ["نعناع وكزبرة", "Mint and coriander", "حفنة", "a handful"], ["ليمون", "Lemon", "حبة", "1", "lemon"], ["ثوم", "Garlic", "فص", "1 clove", "garlic"]],
   [["تبّل اللحمة بالثوم وقليل من الملح والفلفل ١٥ دقيقة.", "Season the beef with garlic, a little salt and pepper 15 minutes."], ["اشوِها في طاسة ساخنة ٢ دقيقة لكل جانب.", "Sear in a hot pan 2 minutes per side."], ["قطّع الخس والخيار وضع الأعشاب في طبق.", "Chop the lettuce and cucumber and put in a bowl with the herbs."], ["ضع اللحمة فوقها واعصر الليمون.", "Top with the beef and squeeze over the lemon."]]);
 
-export const REGIONAL: MealSeed[] = SEEDS;
+export const REGIONAL = pack.seeds;

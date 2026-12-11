@@ -4,6 +4,7 @@ import { meal, type MealSeed } from "./meal-types";
 import { EGYPTIAN_MORE } from "./meals-egyptian-more";
 import { INTERNATIONAL } from "./meals-international";
 import { REGIONAL } from "./meals-regional";
+import { REGIONAL_MORE } from "./meals-regional-more";
 
 export type { MealSeed, MealType, MealIngredient } from "./meal-types";
 
@@ -165,4 +166,4 @@ const BASE_MEALS: MealSeed[] = [
     ["حمّر الفراخ في الزيت ٥ دقائق حتى يتغير لونها.", "أضف الثوم والجزر وقلّب ٣ دقائق.", "أضف الكوسة والفلفل واتركها ٥ دقائق مع التقليب.", "تبّل بالفلفل الأسود والكمون وقدّمها ساخنة."]),
 ];
 
-export const MEAL_SEEDS: MealSeed[] = [...BASE_MEALS, ...EGYPTIAN_MORE, ...INTERNATIONAL, ...REGIONAL];
+export const MEAL_SEEDS: MealSeed[] = [...BASE_MEALS, ...EGYPTIAN_MORE, ...INTERNATIONAL, ...REGIONAL, ...REGIONAL_MORE];
