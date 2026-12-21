@@ -4,6 +4,7 @@ import { piBrowserUrl } from "@/lib/pi-handoff";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { useApp, type Balances } from "./AppProvider";
 import { Notice, Sheet, Spinner } from "./ui";
@@ -316,11 +317,13 @@ export function itemBenefits(i: PriceItem, tr: (a: string, e: string) => string)
 
 /** Pi payment sheet for plan and pack purchases (U2A only). The server verifies before granting anything. */
 export function PaySheet({ item: itemIn, onClose, onPaid, onSwitch }: { item: PriceItem | null; onClose: () => void; onPaid: () => void; onSwitch?: (i: PriceItem) => void }) {
-  const { tr, me, toast } = useApp();
+  const { tr, lang, me } = useApp();
+  const router = useRouter();
+  const [done, setDone] = useState<PriceItem | null>(null); // set after the server confirmed the payment: the sheet becomes a receipt with the next step
   const [fresh, setFresh] = useState<PriceItem | null>(null);
   const [plusItem, setPlusItem] = useState<PriceItem | null>(null); // offered when this is the second pack within 30 days
   useEffect(() => {
-    setFresh(null); setPlusItem(null);
+    setFresh(null); setPlusItem(null); setDone(null);
     if (!itemIn) return;
     api<{ items: PriceItem[] }>("/pricing?fresh=1").then(async (r) => {
       setFresh(r.items.find((x) => x.key === itemIn.key) ?? null);
@@ -343,9 +346,8 @@ export function PaySheet({ item: itemIn, onClose, onPaid, onSwitch }: { item: Pr
     try {
       const r = await payWithPi(item.key);
       if (r.ok) {
-        toast(tr("تم الدفع بنجاح وتم تفعيل خدمتك", "Payment complete. Your service is active."), "ok");
+        setDone(item);
         onPaid();
-        onClose();
       } else if (r.reason === "cancelled") setMsg(tr("تم إلغاء الدفع. لم يُخصم أي مبلغ ويمكنك المحاولة مرة أخرى.", "Payment cancelled. Nothing was charged; you can try again."));
       else setMsg(tr(r.ar ?? "تعذّر إتمام الدفع. لم يتم منح أي شيء. حاول مرة أخرى.", r.en ?? "Payment could not be completed. Nothing was granted. Please try again."));
     } catch (e) {
@@ -355,6 +357,25 @@ export function PaySheet({ item: itemIn, onClose, onPaid, onSwitch }: { item: Pr
       setBusy(false);
     }
   };
+
+  if (done) {
+    const until = me?.balances?.planActive && !me.balances.plusTrial && me.balances.planExpiresAt ? new Date(me.balances.planExpiresAt).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
+    const isPlan = done.kind === "plan";
+    return (
+      <Sheet open onClose={onClose} title={tr("تم الدفع", "Payment complete")}>
+        <div className="space-y-4 text-center">
+          <span className="pop mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-600 text-white"><Icon name="check" size={44} /></span>
+          <div>
+            <p className="text-2xl font-extrabold">{isPlan ? tr("Healthy Plus مفعّل", "Healthy Plus is active") : tr(`أضفنا ${done.credits} كريدت`, `${done.credits} credits added`)}</p>
+            <p className="muted mt-1">{isPlan ? (until ? tr(`حتى ${until}، بدون تجديد تلقائي.`, `Until ${until}. It does not renew by itself.`) : tr(`لمدة ${done.days} يومًا، بدون تجديد تلقائي.`, `For ${done.days} days. It does not renew by itself.`)) : tr("رصيد الباقة لا ينتهي.", "Pack credits never expire.")}</p>
+          </div>
+          <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3 text-sm font-bold"><span>{tr("المبلغ المدفوع", "Paid")}</span><span className="tabular-nums">{done.pricePi} Pi</span></div>
+          <button className="btn-primary w-full" onClick={() => { onClose(); router.push(isPlan ? "/plan" : "/chef"); }}><Icon name={isPlan ? "plan" : "sparkles"} />{isPlan ? tr("ابنِ خطة أسبوعي", "Build my weekly plan") : tr("استخدم Healthy AI", "Use Healthy AI")}</button>
+          <Link href="/pricing?tab=history" onClick={onClose} className="btn-ghost w-full">{tr("سجل المدفوعات", "Payment history")}</Link>
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet open onClose={onClose} title={tr("تأكيد الشراء", "Confirm purchase")}>

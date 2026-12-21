@@ -12,6 +12,7 @@ import { hasActivePlan, refundCredit, spendCredit } from "./credits";
 import { aiConfigured, trackUsage, estimateCostUsd, type Usage } from "./ai/provider";
 import { generateRecipe } from "./ai/recipe";
 import { prefsFromProfile, violatesPrefs } from "./ai/context";
+import { aiPerson } from "./ai/person";
 import { cautionsFor, hasMedicalFlag, DOCTOR_NOTE_AR, DOCTOR_NOTE_EN } from "./ai/safety";
 import { AI_LIMITS, PLAN_REGENERATE_COST } from "@/config/pricing";
 import { effectiveStreak } from "@/lib/streak";
@@ -20,7 +21,7 @@ import { ensureSeeded } from "./seed";
 
 export type StoredPlan = {
   id: string; week_start: string; daily_calorie_target: number; daily_water_target: number; adjustment_kcal: number; created_at: string;
-  plan: { days: PlanDay[]; notes: { gaps_unfilled: number; ai_filled: number; balanced?: boolean; version?: number; region?: string } };
+  plan: { days: PlanDay[]; notes: { gaps_unfilled: number; ai_filled: number; balanced?: boolean; version?: number; region?: string; /** Slots left empty because the person has not agreed to AI requests. */ ai_consent_needed?: boolean } };
 };
 
 type Weight = { weight_kg: number; logged_date: string; is_official: boolean; created_at: string };
@@ -38,7 +39,7 @@ export function planSafety(conditions: string[]) {
   return { cautions: cautionsFor(conditions), doctor_note: hasMedicalFlag(conditions) ? { ar: DOCTOR_NOTE_AR, en: DOCTOR_NOTE_EN } : null };
 }
 
-async function generate(a: Auth, week: string, kind: "first" | "refresh" | "regenerate", requestId: string | null) {
+async function generate(a: Auth, week: string, kind: "first" | "refresh" | "regenerate" | "fill", requestId: string | null) {
   const p = a.profile;
   if (!p.age || !p.sex || !p.height_cm || !p.goal || !p.activity) {
     throw new HttpError(400, "profile_incomplete", "أكمل بيانات ملفك الصحي (العمر، النوع، الطول، الوزن، الهدف، النشاط) لإنشاء خطتك.", "Complete your health profile (age, sex, height, weight, goal, activity) to build your plan.");
@@ -49,7 +50,7 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
 
   const prev = await planForWeek(a.username, addDays(week, -7));
   const current = await planForWeek(a.username, week);
-  const baseAdj = (kind === "regenerate" ? current?.adjustment_kcal : prev?.adjustment_kcal) ?? 0;
+  const baseAdj = (kind === "regenerate" || kind === "fill" ? current?.adjustment_kcal : prev?.adjustment_kcal) ?? 0;
   const adjustment = kind === "refresh" && weights.length >= 2 ? weeklyAdjustment(p.goal as Goal, Number(weights[1].weight_kg), Number(weights[0].weight_kg), baseAdj) : baseAdj;
 
   const input = { weightKg: Number(weightKg), heightCm: Number(p.height_cm), age: p.age, sex: p.sex as Sex, goal: p.goal as Goal, activity: p.activity as Activity, conditions: p.conditions, adjustment };
@@ -65,14 +66,15 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
   const mealText = (m: PlanMealRef) => `${m.name_ar} ${m.name_en} ${(m.ingredients ?? []).map((i) => i.item).join(" ")} ${(m.ingredient_keys ?? []).join(" ")}`;
   const meals = planPool(allMeals, !!(p as { plan_premium?: boolean }).plan_premium, homeRegion(p)).filter((m) => !exclude(mealText(m)));
   // "Regenerate" must give a genuinely different plan: a new seed (version + 1) and a preference for meals the current plan does not use.
-  const version = kind === "regenerate" && current ? (current.plan.notes?.version ?? 0) + 1 : 0;
+  const version = kind === "regenerate" && current ? (current.plan.notes?.version ?? 0) + 1 : kind === "fill" ? current?.plan.notes?.version ?? 0 : 0;
   const avoid = kind === "regenerate" && current ? current.plan.days.flatMap((d) => d.slots.filter((x) => x.type !== "snack" && x.meal_id).map((x) => x.meal_id as string)) : undefined;
   const built = buildWeekPlan({ exclude, avoid, meals, calorieTarget, conditions: p.conditions, goal: p.goal, weekStart: week, seed: version ? `${a.username}:${week}:v${version}` : `${a.username}:${week}`, weightKg: input.weightKg });
 
   // Complete slots the catalogue cannot fill (e.g. no meal carries the required condition tags) with AI.
   let aiFilled = 0;
   let aiUsage: Usage = { tokensIn: 0, tokensOut: 0, searches: 0 };
-  if (built.gaps.length && aiConfigured()) {
+  const aiAllowed = !!p.ai_consent_at;
+  if (built.gaps.length && aiConfigured() && aiAllowed) {
     const need = requiredTags(p.conditions);
     const typeAr = { breakfast: "فطار", lunch: "غدا", dinner: "عشا" } as const;
     // Tracked + time-boxed like every other AI call; slots whose calories stray far from the target stay unfilled.
@@ -82,7 +84,7 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
       const tracked = await trackUsage(
         () => Promise.allSettled(
           built.gaps.slice(0, 4).map((g) =>
-            generateRecipe(`وصفة ${typeAr[g.type]} بحوالي ${g.kcal} سعرة حرارية${need.includes("low_salt") ? "، قليلة الملح" : ""}${need.includes("diabetes_friendly") ? "، مناسبة لمريض السكر" : ""}`, { goal: p.goal, conditions: p.conditions, lang: p.language === "en" ? "en" : "ar", prefs }),
+            generateRecipe(`وصفة ${typeAr[g.type]} بحوالي ${g.kcal} سعرة حرارية${need.includes("low_salt") ? "، قليلة الملح" : ""}${need.includes("diabetes_friendly") ? "، بدون سكر مضاف وقليلة النشويات المكررة" : ""}`, { ...aiPerson(p), lang: p.language === "en" ? "en" : "ar", prefs }),
           ),
         ),
         budget,
@@ -106,10 +108,10 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
     }
   }
   const unfilled = built.gaps.length - aiFilled;
-  const aiWasNeeded = built.gaps.length > 0 && aiConfigured();
+  const aiWasNeeded = built.gaps.length > 0 && aiConfigured() && aiAllowed;
   // A paid regenerate whose AI part produced nothing is not delivered work: the caller refunds it.
   if (requestId && aiWasNeeded && aiFilled === 0) throw new HttpError(502, "ai_failed", "تعذّر إكمال الخطة هذه المرة. أعدنا لك الكريدت تلقائيًا، حاول مرة أخرى.", "We couldn't complete the plan this time. Your credit was refunded automatically; please try again.");
-  const planJson = { days: built.days, notes: { gaps_unfilled: unfilled, ai_filled: aiFilled, balanced: true, version, region: homeRegion(p) } };
+  const planJson = { days: built.days, notes: { gaps_unfilled: unfilled, ai_filled: aiFilled, balanced: true, version, region: homeRegion(p), ...(unfilled > 0 && aiConfigured() && !aiAllowed ? { ai_consent_needed: true } : {}) } };
 
   const row = must(
     await db().from("hl_diet_plans").upsert({ username: a.username, week_start: week, daily_calorie_target: calorieTarget, daily_water_target: water, adjustment_kcal: adjustment, plan: planJson, status: "active", created_at: new Date().toISOString() }, { onConflict: "username,week_start" }).select("*").single(),
@@ -180,7 +182,10 @@ export async function repairPlansIfNeeded(a: Auth): Promise<void> {
   const premium = !!(a.profile as { plan_premium?: boolean }).plan_premium;
   for (const w of [week, addDays(week, 7)]) {
     const cur = await planForWeek(a.username, w);
-    if (cur && planNeedsRepair(cur, premium, homeRegion(a.profile))) {
+    if (cur?.plan.notes?.ai_consent_needed && a.profile.ai_consent_at) {
+      // They have agreed since: finish the empty slots for free, once (the rebuilt plan no longer carries the mark).
+      try { await generate(a, w, "fill", null); } catch (e) { console.error("[plan] fill skipped", e instanceof Error ? e.message : e); }
+    } else if (cur && planNeedsRepair(cur, premium, homeRegion(a.profile))) {
       try { await generate(a, w, "regenerate", null); } catch (e) { console.error("[plan] repair skipped", e instanceof Error ? e.message : e); }
     }
   }
@@ -217,7 +222,7 @@ export async function buildReport(a: Auth, week: string) {
  */
 async function aiInsight(a: Auth, week: string, r: Awaited<ReturnType<typeof buildReport>>, prior: { insight?: string; insight_at?: string } | null) {
   if (prior?.insight && prior.insight_at && Date.now() - new Date(prior.insight_at).getTime() < 86400_000) return { insight: prior.insight, insight_at: prior.insight_at };
-  if (!aiConfigured()) return {};
+  if (!aiConfigured() || !a.profile.ai_consent_at) return {}; // no consent: the rule-based tip only
   try {
     const end = addDays(week, 6);
     const food = must(await db().from("hl_food_log").select("date,calories,protein_g").eq("username", a.username).gte("date", week).lte("date", end).limit(400)) as { date: string; calories: number; protein_g: number }[];
@@ -225,8 +230,8 @@ async function aiInsight(a: Auth, week: string, r: Awaited<ReturnType<typeof bui
     const sum = (k: "calories" | "protein_g") => food.reduce((n, f) => n + Number(f[k]), 0);
     const target = await dailyTarget(a);
     const { result } = await trackUsage(() => weeklyInsight({
-      goal: a.profile.goal, days_logged: days.size, avg_kcal: days.size ? Math.round(sum("calories") / days.size) : null, avg_protein_g: days.size ? Math.round(sum("protein_g") / days.size) : null,
-      target_kcal: target, challenges_done: r.challenges_completed, avg_water_cups: r.avg_water, weight_change_kg: r.weight_change, streak: r.streak,
+      goal: aiPerson(a.profile).goal, days_logged: days.size, avg_kcal: days.size ? Math.round(sum("calories") / days.size) : null, avg_protein_g: days.size ? Math.round(sum("protein_g") / days.size) : null,
+      target_kcal: target, challenges_done: r.challenges_completed, avg_water_cups: r.avg_water, weight_change_kg: a.profile.ai_share_health ? r.weight_change : null, streak: r.streak,
     }, a.profile.language === "en" ? "en" : "ar"), 30_000);
     return { insight: result, insight_at: new Date().toISOString() };
   } catch { return prior?.insight ? { insight: prior.insight, insight_at: prior.insight_at } : {}; }

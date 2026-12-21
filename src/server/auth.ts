@@ -38,6 +38,10 @@ export type Profile = {
   timezone_changed_at: string | null;
   accent?: string | null;
   avatar?: string | null;
+  /** When the person agreed to what is sent to the AI provider (null = nothing is sent). */
+  ai_consent_at?: string | null;
+  /** Optional and off by default: include declared conditions (and weekly weight change) in AI requests. */
+  ai_share_health?: boolean;
 };
 
 export type Auth = { username: string; uid: string; profile: Profile; tz: string; today: string };
@@ -68,6 +72,11 @@ export async function requireVerified(req: Request): Promise<Auth> {
 
 export function requireDisclaimer(a: Auth) {
   if (!a.profile.disclaimer_accepted_at) throw E.disclaimer();
+}
+
+/** Nothing goes to the AI provider before the person has seen what is sent and agreed. */
+export function assertAiConsent(a: Auth) {
+  if (!a.profile.ai_consent_at) throw E.aiConsent();
 }
 
 export function adminUsernames(): string[] {

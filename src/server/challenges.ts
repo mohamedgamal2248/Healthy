@@ -11,6 +11,7 @@ import { E } from "./http";
 import type { Auth } from "./auth";
 import { applyCompletion, effectiveStreak, streakBadges, type StreakState } from "@/lib/streak";
 import { addDays, dayDiff, hash } from "@/lib/dates";
+import { FOCUS_TYPES, type Focus } from "@/lib/next-week";
 
 export type ChallengeRow = { id: string; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null; active: boolean };
 export type TodayChallenge = { id: string; challenge_id: string; status: "assigned" | "completed"; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null };
@@ -20,7 +21,7 @@ const DAILY_COUNT = 3;
 let poolCache: { at: number; rows: ChallengeRow[] } | null = null;
 let poolLoading: Promise<ChallengeRow[]> | null = null;
 export const invalidatePoolCache = () => { poolCache = null; };
-async function activePool(): Promise<ChallengeRow[]> {
+export async function activePool(): Promise<ChallengeRow[]> {
   if (poolCache && Date.now() - poolCache.at < 60_000) return poolCache.rows;
   poolLoading ??= (async () => {
     await ensureSeeded();
@@ -50,14 +51,30 @@ export function pickChallenges(pool: ChallengeRow[], seed: string, n: number, ex
   return out;
 }
 
-async function rowsForDay(username: string, date: string) {
+/** The three challenges of a day. During an accepted "next week" the first one always belongs to the chosen focus and rotates through it. */
+export function pickDay(pool: ChallengeRow[], username: string, date: string, run?: { focus: Focus; starts_on: string } | null): ChallengeRow[] {
+  const seed = `${username}:${date}`;
+  const own = run ? pool.filter((c) => FOCUS_TYPES[run.focus].includes(c.type)).sort((x, y) => hash(username + x.id) - hash(username + y.id)) : [];
+  if (!run || !own.length) return pickChallenges(pool, seed, DAILY_COUNT);
+  const first = own[Math.max(0, dayDiff(date, run.starts_on)) % own.length];
+  const rest = pool.filter((c) => c.type !== first.type);
+  return [first, ...pickChallenges(rest, seed, DAILY_COUNT - 1)];
+}
+
+/** The focus week that covers this date, if the person chose one. */
+async function focusFor(username: string, date: string): Promise<{ focus: Focus; starts_on: string } | null> {
+  const r = await db().from("hl_week_offers").select("focus,starts_on").eq("username", username).eq("answer", "accepted").lte("starts_on", date).gte("starts_on", addDays(date, -6)).order("starts_on", { ascending: false }).limit(1);
+  return ((r.data ?? [])[0] as { focus: Focus; starts_on: string } | undefined) ?? null; // a problem here never blocks the day's challenges
+}
+
+export async function rowsForDay(username: string, date: string) {
   return must(
     await db().from("hl_user_challenges").select("id, challenge_id, status, challenges:hl_challenges(type,title_ar,title_en,target_value,unit)").eq("username", username).eq("date", date).order("created_at"),
   ) as unknown as { id: string; challenge_id: string; status: "assigned" | "swapped" | "completed"; challenges: Omit<ChallengeRow, "id" | "active"> }[];
 }
 
 /** Water challenges use the user's own daily water target, so Today, the plan and Progress show one number. */
-function personalise(c: TodayChallenge, a: Auth): TodayChallenge {
+export function personaliseTitle<T extends { type: string; title_ar: string; title_en: string; target_value: number | null }>(c: T, a: Auth): T {
   if (c.type !== "water" || !a.profile.weight_kg) return c;
   const cups = dailyWaterCups(Number(a.profile.weight_kg));
   return { ...c, target_value: cups, title_ar: `اشرب ${cups.toLocaleString("ar-EG")} أكواب مياه`, title_en: `Drink ${cups} cups of water` };
@@ -70,7 +87,7 @@ export async function ensureToday(a: Auth) {
   if (!rows.some((r) => !r.challenge_id.startsWith("ai_"))) {
     const pool = await activePool();
     if (pool.length === 0) return { rows: [], swapUsed: false };
-    const picks = pickChallenges(pool, `${a.username}:${a.today}`, DAILY_COUNT);
+    const picks = pickDay(pool, a.username, a.today, await focusFor(a.username, a.today));
     must(
       await db().from("hl_user_challenges").upsert(
         picks.map((c) => ({ username: a.username, challenge_id: c.id, date: a.today, status: "assigned" })),
@@ -82,7 +99,7 @@ export async function ensureToday(a: Auth) {
   const swapUsed = rows.some((r) => r.status === "swapped");
   const list: TodayChallenge[] = rows
     .filter((r) => r.status !== "swapped")
-    .map((r) => personalise({ id: r.id, challenge_id: r.challenge_id, status: r.status as "assigned" | "completed", ...r.challenges }, a));
+    .map((r) => personaliseTitle({ id: r.id, challenge_id: r.challenge_id, status: r.status as "assigned" | "completed", ...r.challenges } as TodayChallenge, a));
   return { rows: list, swapUsed };
 }
 

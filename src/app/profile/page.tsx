@@ -8,6 +8,7 @@ import { PlusBadge, PlusStyle, sinceLabel } from "@/components/Plus";
 import { Field, Gate, Notice, PageHeader, Spinner, VerifiedBadge } from "@/components/ui";
 import { DisclaimerBanner } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
+import { AiPrivacyCard } from "@/components/AiConsent";
 import { AppFeatures } from "@/components/AppFeatures";
 import { MENU_REGIONS, REGION_LABEL, type Region } from "@/lib/region";
 import { ALLERGENS, EQUIPMENT, JOINTS, LEVELS, PREF_LABELS } from "@/lib/ai-prefs";
@@ -115,7 +116,7 @@ function Inner() {
         <div><span className="label">{tr("مستوى النشاط", "Activity level")}</span><Choice label={tr("النشاط", "Activity")} value={f.activity} onChange={(v) => set("activity", v)} options={[["low", tr("قليل", "Low")], ["medium", tr("متوسط", "Medium")], ["high", tr("عالي", "High")]]} /></div>
         <div><span className="label">{tr("حالات تحب تعلنها (اختياري)", "Conditions you choose to declare (optional)")}</span>
           <div className="flex flex-wrap gap-2">{[["diabetes", tr("سكري", "Diabetes")], ["hypertension", tr("ضغط", "Hypertension")], ["pregnancy", tr("حمل", "Pregnancy")]].map(([k, l]) => (<button type="button" key={k} className="chip" aria-pressed={f.conditions.includes(k)} onClick={() => toggleCond(k)}>{l}</button>))}<button type="button" className="chip" aria-pressed={f.conditions.length === 0} onClick={() => set("conditions", [])}>{tr("لا شيء", "None")}</button></div>
-          <p className="muted mt-2">{tr("بياناتك الصحية خاصة بك فقط ولا تظهر لأي مستخدم أو في لوحة الإدارة.", "Your health data is private to you. It never appears to other users or in admin.")}</p>
+          <p className="muted mt-2">{tr("اختياري تمامًا ويمكنك تركه. لا يظهر لأي مستخدم ولا في لوحة الإدارة، ولا يُرسل للذكاء الاصطناعي إلا لو فعّلت ذلك بنفسك.", "Completely optional. It never appears to other users or in admin, and is not sent to the AI unless you turn that on.")}</p>
         </div>
       </div>) },
     { title: tr("التنبيه الصحي", "Health disclaimer"), valid: accept, body: (
@@ -166,7 +167,7 @@ function Inner() {
       <section className="card space-y-5"><h2 className="h2">{steps[1].title}</h2>{steps[1].body}</section>
       <section className="card space-y-5"><h2 className="h2">{steps[2].title}</h2>{steps[2].body}</section>
       <section className="card space-y-5">
-        <div><h2 className="h2">{tr("تفضيلات Healthy AI", "Healthy AI preferences")}</h2><p className="muted mt-1">{tr("بتتبعت مع كل طلب عشان الوصفات والتمارين تطلع على مقاسك. اختيارية وخاصة بك.", "Sent with every request so meals and workouts fit you. Optional and private.")}</p></div>
+        <div><h2 className="h2">{tr("تفضيلات Healthy AI", "Healthy AI preferences")}</h2><p className="muted mt-1">{tr("اختيارية. اللي تختاره هنا بيتبعت مع طلبات Healthy AI عشان النتيجة تطلع على مقاسك.", "Optional. What you choose here is sent with Healthy AI requests so meals and workouts fit you.")}</p></div>
         <div><span className="label">{tr("حساسية أكل (ممنوعة تمامًا في الوصفات)", "Food allergies (never used in recipes)")}</span>
           <div className="flex flex-wrap gap-2">{ALLERGENS.map((k) => (<button type="button" key={k} className="chip" aria-pressed={ai.allergies.includes(k)} onClick={() => toggleAi("allergies", k)}>{tr(PREF_LABELS[k].ar, PREF_LABELS[k].en)}</button>))}</div></div>
         <Field label={tr("أكل مش بتحبه (اختياري)", "Foods you dislike (optional)")}><input className="field" value={ai.dislikes} maxLength={80} onChange={(e) => setAi((x) => ({ ...x, dislikes: e.target.value }))} placeholder={tr("مثال: كوسة، سبانخ", "e.g. zucchini, spinach")} /></Field>
@@ -189,6 +190,7 @@ function Inner() {
         <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" className="h-6 w-6 accent-brand-600" checked={leader} onChange={(e) => setLeader(e.target.checked)} /><span className="font-bold">{tr("أظهر اسمي في لوحة المتصدرين", "Show me on the leaderboard")}</span></label>
         <p className="muted">{tr("لن يظهر وزنك أو حالتك الصحية أو نظامك الغذائي في أي مكان عام.", "Your weight, conditions and diet plan are never shown anywhere public.")}</p>
       </section>
+      <AiPrivacyCard />
       <AppFeatures />
       <DisclaimerBanner conditions={f.conditions} />
       <DataControls username={p.username} onDeleted={() => { clearGetCache(); signOut(); }} />

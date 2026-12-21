@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "./AppProvider";
 import { Icon } from "./Icon";
+import { useAiConsent } from "./AiConsent";
 import { Spinner } from "./ui";
 import type { CoachContent } from "./Domain";
 
@@ -25,12 +26,14 @@ const WORKOUT: { k: string; icon: string; ar: string; en: string }[] = [
 /** One-tap changes to a saved result. Free (no credit); the original stays and the change opens as a new result. */
 export function RefineBar({ id, kind, onResult }: { id: string; kind: "recipe" | "workout"; onResult: (r: SavedResult) => void }) {
   const { tr, lang, toast, errMsg } = useApp();
+  const { ask, sheet, note: dataNote } = useAiConsent();
   const [busy, setBusy] = useState<string | null>(null);
   const [swap, setSwap] = useState(false);
   const [note, setNote] = useState("");
   const items = kind === "recipe" ? RECIPE : WORKOUT;
 
   const run = async (action: string, n?: string) => {
+    if (!(await ask())) return;
     setBusy(action);
     try {
       const r = await api<{ recipe: SavedResult }>(`/recipes/${id}/refine`, { body: { action, note: n, lang } });
@@ -61,6 +64,8 @@ export function RefineBar({ id, kind, onResult }: { id: string; kind: "recipe" |
         </div>
       )}
       <p className="muted">{tr("بنحفظ التعديل كنسخة جديدة وتفضل الأصلية في مكتبتك. حد أقصى ٥ تعديلات للنتيجة في اليوم.", "The change is saved as a new copy; the original stays in your library. Up to 5 changes per result per day.")}</p>
+      {dataNote}
+      {sheet}
     </section>
   );
 }

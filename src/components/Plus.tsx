@@ -81,7 +81,7 @@ export function PlusCompare({ trial }: { trial: number }) {
           <span className="text-center font-extrabold text-brand-800">{b}</span>
         </li>
       ))}</ul>
-      <p className="border-t border-line bg-brand-50/50 px-3 py-2.5 text-xs font-bold text-ink-soft">{tr("أنهِ تحدي البداية (٧ أيام) وجرّب Plus ٣ أيام مجانًا، بدون كريدت إضافي.", "Finish the 7-day starter challenge and try Plus free for 3 days (no extra credits).")}</p>
+      <p className="border-t border-line bg-brand-50/50 px-3 py-2.5 text-xs font-bold text-ink-soft">{tr("أنهِ تحدي البداية (٧ أيام) وجرّب Plus ٧ أيام مجانًا، بدون كريدت إضافي.", "Finish the 7-day starter challenge and try Plus free for 7 days (no extra credits).")}</p>
     </section>
   );
 }
@@ -144,7 +144,7 @@ export function PlusInsights({ plus }: { plus: boolean }) {
         <div className="flex items-center gap-2"><Icon name="chart" size={20} className="text-brand-600" /><h2 className="h2">{tr("إحصائيات متقدمة", "Advanced insights")}</h2><PlusBadge /></div>
         <p className="muted">{tr("متوسط سعراتك وبروتينك أسبوعًا بأسبوع على ٣٠ و٩٠ يومًا، وتوزيع البروتين والكربوهيدرات والدهون، وأفضل أسبوع لك. ويمكنك تصدير بياناتك كملف.", "Your weekly calories and protein over 30 and 90 days, your protein / carbs / fat split and your best week. You can also export your data.")}</p>
         <div className="flex h-16 items-end gap-1.5 opacity-60 blur-[2px]" aria-hidden>{[40, 55, 48, 70, 62, 80].map((h, i) => <span key={i} className="flex-1 rounded-t-lg bg-brand-300" style={{ height: `${h}%` }} />)}</div>
-        <PlusNudge text={tr("جرّب Plus: أنهِ تحدي البداية وخذ ٣ أيام مجانًا، أو اشترك مباشرة.", "Try Plus: finish the starter challenge for 3 free days, or subscribe straight away.")} />
+        <PlusNudge text={tr("جرّب Plus: أنهِ تحدي البداية وخذ ٧ أيام مجانًا، أو اشترك مباشرة.", "Try Plus: finish the starter challenge for 7 free days, or subscribe straight away.")} />
       </section>
     );
   }

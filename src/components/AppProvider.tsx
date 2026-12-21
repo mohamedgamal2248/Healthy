@@ -15,9 +15,12 @@ export type Me = {
     goal: "lose" | "gain" | "maintain" | null; activity: "low" | "medium" | "high" | null; conditions: string[];
     disclaimer_accepted_at: string | null; language: Lang; timezone: string; leaderboard_visible: boolean; notify_pi?: boolean; notify_news?: boolean; notify_events?: boolean; plan_autolog?: boolean; reminder_hour?: number; accent?: string | null; avatar?: string | null; plus_since?: string | null;
     weight_date?: string | null; plan_premium?: boolean; menu_region?: string | null; home_region?: string; allergies?: string[]; dislikes?: string | null; equipment?: string[]; fitness_level?: "beginner" | "intermediate" | "advanced" | null; avoid_joints?: string[]; household?: number | null;
+    ai_consent_at?: string | null; ai_share_health?: boolean;
   };
   balances: Balances | null;
   isAdmin: boolean;
+  /** Who receives Healthy AI requests (shown in the consent sheet). */
+  aiProvider?: string;
 };
 type Toast = { id: number; msg: string; kind: "ok" | "err" };
 

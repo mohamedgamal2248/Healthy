@@ -14,6 +14,7 @@ import { MealCard } from "@/components/MealCard";
 import { CreditBalance } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
 import { QuickStart } from "@/components/QuickStart";
+import { NextWeekCard, type WeekOffer } from "@/components/NextWeek";
 import { BADGES } from "@/data/badges";
 import type { MealRow } from "@/server/meals";
 
@@ -25,6 +26,7 @@ type Today = {
   reminder: "none" | "morning" | "inactive"; balances: Balances | null; profileReady: boolean;
   starter: { rewarded: boolean; reward: number };
   food?: { calories: number; target: number | null; entries: number; totals: { calories: number; protein_g: number; carbs_g: number; fat_g: number }; targets: { protein: number; carbs: number; fat: number } | null; recent: RecentFood[] };
+  nextWeek?: WeekOffer | null;
   week?: { date: string; challenge: boolean; food: boolean }[];
   checklist: { profile: boolean; challenge: boolean; coach: boolean };
   community: { title_ar: string; title_en: string; members: number; checkedToday: number; joined: boolean; myDays: number } | null;
@@ -80,7 +82,7 @@ function TodayInner() {
     try {
       const r = await api<{ newBadges: string[]; starterReward?: boolean; referralReward?: boolean; plusTrial?: boolean }>("/challenges/complete", { body: { id } });
       if (r.referralReward) toast(tr("مكافأة الدعوة: حصلت على طلب AI مجاني", "Invite reward: you earned a free AI request"), "ok");
-      if (r.plusTrial) setTimeout(() => toast(tr("وكمان ٣ أيام Healthy Plus مجانًا: الخطة والتقرير والإحصائيات", "And 3 free days of Healthy Plus: plan, report and insights"), "ok"), 1800);
+      if (r.plusTrial) setTimeout(() => toast(tr("وكمان ٧ أيام Healthy Plus مجانًا: الخطة والتقرير والإحصائيات", "And 7 free days of Healthy Plus: plan, report and insights"), "ok"), 1800);
       if (r.starterReward) toast(tr(`مبروك! كسبت ${d.starter.reward} كريدت لـ Healthy AI`, `Congrats! You earned ${d.starter.reward} AI requests`), "ok");
       r.newBadges.forEach((k) => { const b = BADGES.find((x) => x.key === k); if (b) toast(tr(`شارة جديدة: ${b.ar}`, `New badge: ${b.en}`), "ok"); });
       load();
@@ -109,6 +111,8 @@ function TodayInner() {
 
       {/* 1 · Week strip + streak (falls back to the big streak card if the server is older) */}
       {d.week ? <WeekStrip week={d.week} today={d.date} streak={d.streak.current} frozen={d.streak.frozen} freezeReady={d.streak.freezeReady} /> : <StreakHeader current={d.streak.current} longest={d.streak.longest} total={d.streak.total} doneToday={d.completedToday} frozen={d.streak.frozen} freezeReady={d.streak.freezeReady} />}
+
+      {d.nextWeek && <NextWeekCard offer={d.nextWeek} onAnswered={load} />}
 
       <SurpriseCard />
 

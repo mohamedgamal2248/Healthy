@@ -48,7 +48,7 @@ export async function plusSet(names: string[]): Promise<Set<string>> {
   return new Set(rows.map((r) => r.username));
 }
 
-/** Once per account, only for someone who never had a plan: 3 days of Plus features, no credits. */
+/** Once per account, only for someone who never had a plan: PLUS_TRIAL_DAYS days of Plus features, no credits. */
 export async function grantPlusTrial(username: string): Promise<boolean> {
   return must(await db().rpc("hl_grant_plus_trial", { p_user: username, p_days: PLUS_TRIAL_DAYS })) as boolean;
 }

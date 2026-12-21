@@ -4,10 +4,11 @@ import { cleanReply, outputIsSafe, safeRefusalText } from "./safety";
 import { AiRefused, AiUnusable } from "./recipe";
 import { langInstruction, type Lang } from "./lang";
 import { dayLines, prefsLines, type AiPrefs, type DayCtx } from "./context";
+import { GENTLE_FOOD_AR, GENTLE_MOVE_AR } from "./person";
 import { CHAT } from "@/config/pricing";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
-export type ChatContext = { goal: string | null; conditions: string[]; lang: Lang; prefs?: AiPrefs; day?: DayCtx | null };
+export type ChatContext = { goal: string | null; conditions: string[]; gentle?: boolean; lang: Lang; prefs?: AiPrefs; day?: DayCtx | null };
 
 export const OFFTOPIC_CHAT_AR = "أنا مساعد صحي: أجاوب فقط عن الأكل الصحي والسعرات والتمارين المنزلية البسيطة والعادات اليومية. اسألني في واحد منها.";
 export const OFFTOPIC_CHAT_EN = "I'm a health helper: I only answer about healthy food, calories, simple home workouts and daily habits. Ask me about one of those.";
@@ -73,6 +74,7 @@ export function chatSystemPrompt(p: ChatContext): string {
   if (p.conditions.includes("diabetes")) l.push("المستخدم أعلن السكري: انصحه بتقليل السكريات المضافة ولا تتجاوز ذلك طبيًا.");
   if (p.conditions.includes("hypertension")) l.push("المستخدم أعلن الضغط: انصحه بتقليل الملح والمخللات.");
   if (p.conditions.includes("pregnancy")) l.push("المستخدمة حامل: لا تنصح بتخسيس ولا تمارين شاقة ولا أكل نيئ، ووجّهها لطبيبها لأي تغيير.");
+  if (p.gentle) l.push(GENTLE_FOOD_AR, GENTLE_MOVE_AR);
   if (p.prefs) {
     const base = { ...p.prefs, household: null };
     const f = prefsLines(base, "recipe"), w = prefsLines(base, "workout");

@@ -5,6 +5,7 @@ import { MIN_DAILY_KCAL } from "@/config/pricing";
 import { matchFoodRef } from "@/config/egypt-foods";
 import { langInstruction, type Lang } from "./lang";
 import { dayLines, prefsLines, violatesPrefs, type AiPrefs, type DayCtx } from "./context";
+import { GENTLE_FOOD_AR } from "./person";
 
 export const RecipeSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -26,7 +27,7 @@ export class AiRefused extends Error {
   }
 }
 
-export type ProfileContext = { goal: string | null; conditions: string[]; lang?: Lang; prefs?: AiPrefs; day?: DayCtx | null };
+export type ProfileContext = { goal: string | null; conditions: string[]; /** General "keep it gentle" instruction, sent without a reason (see person.ts). */ gentle?: boolean; lang?: Lang; prefs?: AiPrefs; day?: DayCtx | null };
 
 const SHAPE = `{
   "name": "اسم الوصفة",
@@ -56,6 +57,7 @@ export function profileLines(p: ProfileContext): string {
   if (p.conditions.includes("diabetes")) lines.push("المستخدم أعلن إصابته بالسكري: تجنب السكريات المضافة والنشويات المكررة الكثيرة.");
   if (p.conditions.includes("hypertension")) lines.push("المستخدم أعلن إصابته بالضغط: قلّل الملح وتجنب المخللات والأجبان المالحة.");
   if (p.conditions.includes("pregnancy")) lines.push("المستخدمة أعلنت الحمل: تجنب الأطعمة النيئة وغير المطهوة جيدًا.");
+  if (p.gentle) lines.push(GENTLE_FOOD_AR);
   if (p.prefs) { const x = prefsLines(p.prefs, "recipe"); if (x) lines.push(x); }
   const d = dayLines(p.day);
   if (d) lines.push(d);

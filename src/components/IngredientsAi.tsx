@@ -6,12 +6,14 @@ import { api } from "@/lib/api";
 import { useApp } from "./AppProvider";
 import { Icon } from "./Icon";
 import { CoachThinking } from "./CoachThinking";
+import { useAiConsent } from "./AiConsent";
 import { Notice, Sheet, Spinner } from "./ui";
 import { INGREDIENT_MAP } from "@/data/ingredients";
 
 /** "Create a meal from my ingredients with AI": explicit cost warning, then 1 request is spent. */
 export function IngredientsAiSheet({ open, onClose, keys }: { open: boolean; onClose: () => void; keys: string[] }) {
   const { tr, lang, me, refresh, errMsg, toast } = useApp();
+  const { ask, sheet, note } = useAiConsent();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -21,6 +23,7 @@ export function IngredientsAiSheet({ open, onClose, keys }: { open: boolean; onC
   const verified = !!me?.profile.kyc_verified;
 
   const go = async () => {
+    if (!(await ask())) return;
     setBusy(true);
     setErr(null);
     const prompt = lang === "ar" ? `عندي المكونات دي: ${names.join("، ")}. اعمل لي وجبة صحية منها بشكل أساسي.` : `I have these ingredients: ${names.join(", ")}. Create a healthy meal using mainly these.`;
@@ -38,6 +41,7 @@ export function IngredientsAiSheet({ open, onClose, keys }: { open: boolean; onC
   };
 
   return (
+    <>
     <Sheet open={open} onClose={busy ? () => {} : onClose} title={tr("اطلب وجبة من Healthy AI", "Ask Healthy AI for a meal")}>
       {busy ? (
         <CoachThinking kind="recipe" />
@@ -59,8 +63,11 @@ export function IngredientsAiSheet({ open, onClose, keys }: { open: boolean; onC
           ) : (
             <button className="btn-primary w-full" onClick={go}>{busy ? <Spinner /> : <Icon name="sparkles" />}{tr("تأكيد — خصم ١ كريدت", "Confirm — use 1 request")}</button>
           )}
+          {note}
         </div>
       )}
     </Sheet>
+    {sheet}
+    </>
   );
 }

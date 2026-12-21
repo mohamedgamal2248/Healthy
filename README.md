@@ -2,7 +2,7 @@
 
 **Daily health challenges, healthy budget meals, personal diet plans and an AI assistant, built for Pi Network Pioneers.**
 
-Healthy turns healthy living into a small daily habit: three short challenges a day, a streak, a catalogue of 110 affordable meals (Egyptian and international), a weekly diet plan that adapts to the user's weight, and **Healthy AI**, which creates a meal, a workout or a 7-day challenge, suggests three meals from a photo of the fridge, or analyses a meal photo, all fitted to the user's allergies, preferences and what is left of today's calories. Pioneers sign in with their Pi account and pay for AI requests in Pi (user-to-app payments only).
+Healthy turns healthy living into a small daily habit: three short challenges a day, a streak, a catalogue of 226 affordable meals (70 Egyptian and 156 international), a weekly diet plan that adapts to the user's weight, and **Healthy AI**, which creates a meal, a workout or a 7-day challenge, suggests three meals from a photo of the fridge, or analyses a meal photo, all fitted to the user's allergies, preferences and what is left of today's calories. Pioneers sign in with their Pi account and pay for AI requests in Pi (user-to-app payments only).
 
 - **Network: Pi Mainnet** (production Pi app, real Pi). Test payments exist only in a separate staging copy; see [Deployment](#deployment).
 - Open in Pi Browser: <https://healthai4171.pinet.com> (the app's PiNet URL)
@@ -17,12 +17,25 @@ Healthy turns healthy living into a small daily habit: three short challenges a 
 
 | | |
 |---|---|
-| **What it is** | A bilingual (Arabic / English) health-habit app: three small daily challenges, a food diary, affordable Egyptian meals, a weekly diet plan and five AI tools. |
+| **What it is** | A bilingual (Arabic / English) health-habit app: three small daily challenges, a food diary, affordable Egyptian meals, a weekly diet plan and AI tools. |
 | **Who it is for** | Pi Pioneers in Egypt and the Arab world who want to eat better and build one small habit a day, on a normal budget. |
 | **The problem** | Diet plans are expensive, foreign apps don't know Egyptian food, and counting calories takes real effort. |
 | **How Pi is used** | Sign-in with Pi only (no email or password), verified on the server. AI credits and a monthly plan are paid in Pi (user-to-app), verified with the Pi API before anything is granted. Community features use badges and rankings only, never Pi prizes or fees. |
 | **Demo video** | <https://youtube.com/shorts/BwIgKIPTxsc> (2 min 36 s, public) |
+| **Free and paid** | Free: daily challenges, 226 meals, food diary, tracking. Healthy Plus (Pi, 30 days, no auto-renewal): a personal 7-day meal plan with a shopping list, 60 AI requests and a weekly report. The welcome screen shows a sample week before anyone pays. |
+| **Your data** | Health details are optional. Nothing goes to the AI provider until the person has read what is sent and agreed; declared conditions stay out unless they switch them on. |
 | **Open it** | In Pi Browser: <https://healthai4171.pinet.com> |
+
+---
+
+### What changed after the Pi Next midpoint review
+
+| Feedback | What Healthy does now |
+|---|---|
+| Show a familiar meal and what the paid plan adds | The welcome screen opens with foul medames and baladi bread, then a browsable sample week from the real planner beside a short "free / Healthy Plus" comparison. The same sample is on the plan page. |
+| Keep health details optional, and explain what the AI provider receives | A consent sheet before the first AI request names the provider and lists what is sent and what never is. Sharing conditions is a separate switch, off by default. Agreement can be withdrawn in the profile. See [Privacy of AI requests](#privacy-of-ai-requests). |
+| Show how a purchase opens the paid plan | After the server verifies the payment, the sheet becomes a receipt (amount, active until, "Build my weekly plan") that leads straight to the plan. |
+| Offer a next-week plan after the 7-day challenge and track who continues | On day 7 the Today page offers the next seven days around one focus (water, movement or food). The admin dashboard shows how many finished, saw it, chose it and **actually completed a challenge** in that week. See [Next week](#next-week-after-the-7-day-challenge). |
 
 ---
 
@@ -54,16 +67,17 @@ Healthy turns healthy living into a small daily habit: three short challenges a 
 |---|---|
 | **Daily challenges** | Three short challenges per day, one free swap, instant check-off, streak and reputation badges (7, 30 and 100-day streaks, sugar-free, water, walking, group challenge). |
 | **Food diary** | "My day": calorie ring and protein / carbs / fat rings against the daily goal; log from the catalogue, a photo analysis or manually; repeat a recent meal in one tap; water in one tap. Catalogue, AI and repeated items are resolved on the server. |
+| **Next-week plan** | After seven days in a row, one focus for the next seven days with a day-by-day preview; each day then includes one matching challenge. Finishing the starter challenge also opens Healthy Plus free for 7 days (once per account, no credits). |
 | **Streak protection** | One missed day is forgiven automatically (a "freeze" that recharges after 7 days). |
-| **Meal catalogue** | 110 meals (breakfast, lunch, dinner), Egyptian and international, with calories, protein, ingredients and steps. Filters by cuisine, type and health tags. |
+| **Meal catalogue** | 226 meals (breakfast, lunch, dinner): 70 Egyptian and 156 international, with calories, protein, ingredients and steps. Filters by cuisine, type and health tags. |
 | **"I have these ingredients"** | Pick what is in the kitchen and see meals that are ready now, then meals missing one or two items. Free, no credits. |
 | **Healthy AI** | Meal, workout, 7-day challenge, **"from my fridge"** (photo or typed ingredients, three meal ideas) and **photo analysis** (calorie, protein, carbs and fat estimate with ranges). One credit per request, refunded automatically on failure. Free one-tap changes after a result (cheaper, no meat, fewer calories, more protein, quicker, swap an ingredient; easier / harder / shorter workouts). |
-| **AI preferences** | Allergies and disliked foods (enforced again on the output), people cooked for, fitness level, equipment and joints to go easy on. Sent with every request. |
-| **Diet plan** | Weekly plan from weight, height, age, goal, activity and declared conditions, built from affordable Egyptian meals by default. Every day lands within ±5% of the calorie target with realistic portions (¾ to 1½ servings); high targets are completed with simple Egyptian snacks instead of oversized plates, and protein is kept near 1.4-1.8 g per kg. Weekly adjustment from logged weight. Water target and shopping list. |
+| **AI preferences** | Allergies and disliked foods (enforced again on the output), people cooked for, fitness level, equipment and joints to go easy on. All optional; the ones a person adds are sent with their requests, after consent. |
+| **Diet plan** | Weekly plan from weight, height, age, goal, activity and declared conditions, built from the person's regional menu (affordable Egyptian meals by default). Every day lands within ±5% of the calorie target with realistic portions (¾ to 1½ servings); high targets are completed with simple Egyptian snacks instead of oversized plates, and protein is kept near 1.4-1.8 g per kg. Weekly adjustment from logged weight. Water target and shopping list. |
 | **Progress** | Weight log, habit log, calorie average over fully logged days, weekly report with a short AI-written insight (plan subscribers, no credit), and a **Share** button that sends a short text with the app's PiNet link (the device's own share sheet, or copy). No images and no platform-specific buttons. |
 | **Community** | 7-day challenge with a friend (invite link), weekly group challenge, weekly and monthly leaderboards, two teams, shared recipes with likes and saves, referrals. Reputation and badges only; member counts and ranks stay hidden until a group has five members. |
 | **Wallet** | Credit balance, plan expiry, purchase history. |
-| **Admin** | Statistics, AI cost per request type, challenge and meal management, audit log. |
+| **Admin** | Statistics, retention funnel, next-week report, AI cost per request type, challenge and meal management, audit log. |
 
 Product rules: general nutrition guidance only (no diagnosis, treatment, medication, supplements or fasting advice), no health data on public surfaces, and no prizes or fees in Pi in the community features.
 
@@ -186,13 +200,21 @@ The AI layer is a provider abstraction (`src/server/ai/provider.ts`). Provider, 
 
 How a request flows (`src/server/chef.ts`):
 
-1. **Guards before any cost:** authentication, health disclaimer accepted, prompt length, safety screening of the request (no diagnosis, treatment, medication, children's diet plans), a single in-flight request per user, a cap on failed / refunded attempts (the only way to cost money without paying), and a very high global emergency brake. Paid requests have no hourly or daily quota: the credit balance is the limit.
+1. **Guards before any cost:** authentication, health disclaimer accepted, consent to send data to the AI provider, prompt length, safety screening of the request (no diagnosis, treatment, medication, children's diet plans), a single in-flight request per user, a cap on failed / refunded attempts (the only way to cost money without paying), and a very high global emergency brake. Paid requests have no hourly or daily quota: the credit balance is the limit.
 2. **Spend one credit atomically** (`hl_spend_credit`, per-user lock, order: plan, then trial, then pack).
 3. **Generate** with strict JSON schemas (zod), a time budget that actually cancels the provider call, web search for unfamiliar dishes (opt-in, `AI_WEB_SEARCH=on`) and a 30-day cache of identical requests.
 4. **Validate the output:** schema, forbidden-content filter (supplements, doses, fasting, cure claims), a **1,200 kcal/day floor**, and consistency checks (calories vs ingredients vs macros) for photo analysis. Text recipes are written for one person; each ingredient carries grams and kcal, an ingredient far from the reference table (`src/config/egypt-foods.ts`) is pulled back to it, and the recipe total follows the ingredient sum when the model's own total is more than 12% away.
 5. **Refund automatically** on refusal, timeout, unusable output or any error. A daily job refunds requests left pending by a crashed function.
 
-**What the model knows about the user** (`src/server/ai/context.ts`): goal, declared conditions, the saved AI preferences, and for meal requests how many calories and how much protein are left today plus the local meal slot. Allergies and dislikes are not only prompt lines: every recipe and fridge idea is checked again on the server and an answer that uses them is rejected (and the credit refunded). Cache keys include these inputs, so personal answers are never shared between users.
+**What the model knows about the user** (`src/server/ai/context.ts`): goal, the saved AI preferences, and for food requests and questions the calorie goal, today's calorie and protein totals and the local meal slot. Declared conditions are included only when the person switched that on (see below). Allergies and dislikes are not only prompt lines: every recipe and fridge idea is checked again on the server and an answer that uses them is rejected (and the credit refunded). Cache keys include these inputs, so personal answers are never shared between users.
+
+### Privacy of AI requests
+
+- **Consent first.** `assertAiConsent` guards every AI function on the server (403 `ai_consent_required`), so no screen can skip it. The weekly report summary and the AI that fills empty plan slots are simply left out without consent; the plan and the report still work.
+- **What is sent:** the request text or photo, the goal, the preferences the person added (allergies, dislikes, household size, fitness level, equipment, joints), the calorie goal with today's totals and, for the Plus weekly summary, that week's numbers.
+- **What is never sent:** Pi username, wallet, payments, age, sex, weight, height.
+- **Conditions are opt-in** (`ai_share_health`, off by default). When off, someone who declared a condition gets one general "keep it gentle" instruction that is identical for every condition and gives no reason (`src/server/ai/person.ts`; a test compares the prompts). The app still shows its own cautions, computed locally.
+- **Withdrawing** in the profile stops all requests and switches sharing off.
 
 **From my fridge** (`fridgeMeals`): a photo and/or typed ingredients become three meal ideas with amounts, steps, calories, protein and the few items missing; one credit, same guarantees as any request.
 
@@ -208,9 +230,10 @@ All objects are prefixed `hl_`. Migrations are in [`supabase/migrations`](./supa
 
 | Table | Purpose |
 |---|---|
-| `hl_profiles` | One row per Pioneer: Pi identity, health profile, AI preferences, language, timezone, session version |
+| `hl_profiles` | One row per Pioneer: Pi identity, health profile, AI preferences and AI consent, language, timezone, session version |
 | `hl_food_log`, `hl_push_subscriptions` | Food diary entries (calories, protein, carbs, fat) and Web Push subscriptions |
 | `hl_challenges`, `hl_user_challenges`, `hl_streaks`, `hl_badges` | Daily challenges, streaks, badges |
+| `hl_week_offers` | Next-week offer per finished week: seen, answer, focus, start day |
 | `hl_meals`, `hl_meal_overrides`, `hl_favourites` | Catalogue and favourites |
 | `hl_purchases`, `hl_subscriptions` | Pi purchases and plan validity |
 | `hl_credit_ledger` | **Append-only** credit ledger; balances are always derived from it |
@@ -219,7 +242,11 @@ All objects are prefixed `hl_`. Migrations are in [`supabase/migrations`](./supa
 | `hl_group_challenges`, `hl_group_challenge_members`, `hl_group_challenge_checks`, `hl_referrals` | Community |
 | `hl_rate_limits`, `hl_admin_audit` | Rate limiter and admin audit trail |
 
-Credits are a **ledger, not a counter**: UPDATE and DELETE on the ledger are blocked by a trigger, spending/refunding run inside functions under a per-user advisory lock, balances can never go negative, and refunds are idempotent. There are no free credits at sign-up: 3 free AI requests are granted once, after the 7-day starter challenge (unique index).
+Credits are a **ledger, not a counter**: UPDATE and DELETE on the ledger are blocked by a trigger, spending/refunding run inside functions under a per-user advisory lock, balances can never go negative, and refunds are idempotent. There are no free credits at sign-up: 3 free AI requests are granted once, after the 7-day starter challenge (unique index), together with 7 days of Healthy Plus.
+
+### Next week after the 7-day challenge
+
+A trigger on `hl_streaks` records an offer in `hl_week_offers` whenever a streak reaches a multiple of seven, whichever action moved it. The offer waits on Today for up to seven days. Accepting stores the focus and start day; `pickDay` (`src/server/challenges.ts`) then puts one matching challenge in each of those days, and the preview uses the same function, so it shows the real picks (they can change only if the challenge list is edited). `hl_admin_next_week` reports finished, seen, accepted, declined and **continued**, where continued means a challenge completed inside the accepted week, plus the same figure for people who did not choose it.
 
 ## Security
 
@@ -242,7 +269,7 @@ Known trade-offs are listed under [limitations](#roadmap-and-known-limitations).
 - **SQL aggregation** for leaderboards, team totals and monthly rankings instead of pulling rows into the server.
 - **Per-instance memo** with in-flight de-duplication: concurrent requests share one query.
 - **Write-free balance reads:** the credit balance function only locks or writes when a plan must be settled.
-- **Catalogue cache:** the 110-meal catalogue is cached in memory.
+- **Catalogue cache:** the 226-meal catalogue is cached in memory.
 - Region `lhr1`, Vercel Analytics and Speed Insights enabled.
 
 At very high traffic, a paid Supabase tier and Vercel plan are required.
@@ -267,6 +294,7 @@ tests/                 Logic tests and SQL tests (PGlite)
 scripts/               Seed script (npm run seed)
 e2e/ loadtest/         Playwright smoke tests and k6 load test
 docs/brand/            Logo files
+docs/demo-script.md    Shot list and narration for the demo video
 ```
 
 ## Getting started
@@ -350,6 +378,7 @@ To list the project in the official PiOS App List, open a pull request on `pi-ap
 - The session token is stored in `localStorage` (common for Pi Browser apps); it is protected by a strict CSP, but a script-injection bug would expose it.
 - The CSP requires `unsafe-inline` for Next.js hydration.
 - Photo analysis and recipe generation are **estimates**, not medical advice.
+- Under-18 or pregnant users get a normal-portion instruction in food requests; the reason is not sent, but the instruction itself is.
 - The legal pages are templates and have not been reviewed by a lawyer.
 - Planned: more meals and challenges, a dedicated production Supabase project with backups, and a load test before wide launch.
 

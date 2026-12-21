@@ -5,7 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { Field, Gate, Notice, PageHeader, PageSkeleton, Sheet, Spinner } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { INGREDIENTS, MEAL_TAGS } from "@/data/ingredients";
-import { ControlPanel, EconomyPanel, ExperimentsPanel, FunnelCard, NotifPerf, ReviewQueue, TodaySummary, UserDetailSheet } from "@/components/AdminTools";
+import { ControlPanel, EconomyPanel, ExperimentsPanel, FunnelCard, NextWeekAdmin, NotifPerf, ReviewQueue, TodaySummary, UserDetailSheet } from "@/components/AdminTools";
 
 type Ch = { id: string; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null; active: boolean };
 type Meal = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null; time_min: number; calories: number; protein_g: number; why_ar: string; why_en: string; tags: string[]; ingredients: { item: string; qty: string; key?: string }[]; steps: string[]; active: boolean };
@@ -58,7 +58,7 @@ function Inner() {
           </section>
         </>
       )}
-      {tab === "users" && <><FunnelCard /><UsersAdmin /></>}
+      {tab === "users" && <><FunnelCard /><NextWeekAdmin /><UsersAdmin /></>}
       {tab === "review" && <ReviewQueue />}
       {tab === "control" && <ControlPanel />}
       {tab === "econ" && <EconomyPanel />}

@@ -32,7 +32,7 @@ export const PRICING: Record<ItemKey, PricedItem> = {
 /** Credits earned once by finishing the 7-day starter challenge (no free credits at sign-up). */
 export const TRIAL_CREDITS = 3;
 /** Days of Healthy Plus (no credits) given once to someone who finishes the 7-day starter challenge. */
-export const PLUS_TRIAL_DAYS = 3;
+export const PLUS_TRIAL_DAYS = 7;
 /**
  * Free-account limits, for accounts created on or after this date only (nobody who already has an account loses anything).
  * Plus removes them. Extra tools for Plus (insights, export) are new features, not taken from anyone.

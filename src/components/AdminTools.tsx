@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { useApp } from "./AppProvider";
 import { Icon } from "./Icon";
 import { Notice, Sheet, Spinner } from "./ui";
+import { FOCUS_LABEL, type Focus } from "@/lib/next-week";
 
 const rel = (iso: string | null | undefined, tr: (a: string, e: string) => string) => {
   if (!iso) return "-";
@@ -117,6 +118,32 @@ export function FunnelCard() {
           </div>
         </li>
       ))}</ul>
+    </section>
+  );
+}
+
+// ============================================================ 3. after the 7-day challenge
+type NextWeek = { finished: number; people: number; seen: number; accepted: number; declined: number; started: number; continued: number; others: number; others_kept: number; by_focus: { focus: Focus; accepted: number; continued: number }[] };
+
+/** Who chose the next-week plan, and who really did a challenge in that week. Small numbers are shown as counts first. */
+export function NextWeekAdmin() {
+  const { tr, toast, errMsg } = useApp();
+  const [days, setDays] = useState(90);
+  const [d, setD] = useState<NextWeek | null>(null);
+  useEffect(() => { setD(null); api<NextWeek>(`/admin/next-week?days=${days}`).then(setD).catch((e) => toast(errMsg(e), "err")); }, [days, toast, errMsg]);
+  if (!d) return <Loading />;
+  const stages: [string, number, number][] = [[tr("أكملوا ٧ أيام", "Finished 7 days"), d.finished, d.finished], [tr("شاهدوا العرض", "Saw the offer"), d.seen, d.finished], [tr("اختاروا الأسبوع القادم", "Chose the next week"), d.accepted, d.seen], [tr("أنجزوا تحديًا خلاله", "Did a challenge in it"), d.continued, d.started]];
+  return (
+    <section className="card space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="h2">{tr("بعد تحدي ٧ أيام", "After the 7-day challenge")}</h2><div className="flex gap-1.5">{[30, 90, 365].map((n) => <button key={n} className="chip" aria-pressed={days === n} onClick={() => setDays(n)}>{tr(`${n} يوم`, `${n} d`)}</button>)}</div></div>
+      <ol className="space-y-1.5">{stages.map(([l, n, of]) => (
+        <li key={l} className="relative overflow-hidden rounded-xl border border-line px-3 py-2">
+          <span className="bar-grow absolute inset-y-0 start-0 bg-brand-50" style={{ width: `${pct(n, of)}%` }} aria-hidden />
+          <span className="relative flex items-center gap-2 text-sm font-bold"><span className="min-w-0 flex-1">{l}</span><span className="tabular-nums" dir="ltr">{n} / {of}</span><span className="w-10 text-end text-xs tabular-nums text-ink-soft">{of ? `${pct(n, of)}%` : "—"}</span></span>
+        </li>
+      ))}</ol>
+      {d.by_focus.length > 0 && <div className="flex flex-wrap gap-1.5 text-xs font-bold">{d.by_focus.map((f) => <span key={f.focus} className="rounded-full bg-brand-50 px-2.5 py-1">{tr(FOCUS_LABEL[f.focus].ar, FOCUS_LABEL[f.focus].en)}: <span className="tabular-nums" dir="ltr">{f.continued}/{f.accepted}</span></span>)}</div>}
+      <p className="muted">{tr(`${d.people} شخصًا. رفضوا العرض: ${d.declined}. من لم يختاروه وأنجزوا تحديًا في الأيام السبعة التالية: ${d.others_kept}/${d.others}. الصف الأخير يحسب من بدأ أسبوعهم فقط.`, `${d.people} people. Declined: ${d.declined}. Did not choose it but did a challenge in the following seven days: ${d.others_kept}/${d.others}. The last row counts only weeks that have started.`)}</p>
     </section>
   );
 }

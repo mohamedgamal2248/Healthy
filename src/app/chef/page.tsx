@@ -10,6 +10,7 @@ import { ScanAdjust, ScanQuestions, hintsToNote, type ScanHints } from "@/compon
 import { DisclaimerBanner, ContentView, type CoachContent } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
 import { RefineBar } from "@/components/Refine";
+import { useAiConsent } from "@/components/AiConsent";
 import { CoachThinking } from "@/components/CoachThinking";
 import { CameraCapture } from "@/components/CameraCapture";
 import { photoQuality, toCompressedDataUrl } from "@/lib/image";
@@ -129,7 +130,9 @@ function ChefInner() {
   }, [toast, errMsg]);
   useEffect(() => { if (openId) openRecipe(openId); }, [openId, openRecipe]);
 
+  const { ask, sheet: consentSheet, note: dataNote } = useAiConsent();
   const generate = async () => {
+    if (!(await ask())) return;
     setBusy(true); setRefusal(null); setRefusalInfo(null);
     try {
       const r = kind === "scan"
@@ -155,6 +158,7 @@ function ChefInner() {
   const sendChat = async (override?: string) => {
     const text = (override ?? chatText).trim();
     if (!text || chatBusy || chatTooLong || !accepted || total === 0) return;
+    if (!(await ask())) return;
     const history: Msg[] = [...chat, { role: "user", content: text }];
     setChat(history); setChatText(""); setChatBusy(true);
     try {
@@ -387,6 +391,7 @@ function ChefInner() {
                 {!canGenerate && !busy && <p className="muted text-center">{!accepted ? tr("وافق على التنبيه الصحي في ملفك أولًا.", "Accept the health disclaimer in your profile first.") : total === 0 ? tr("رصيدك خلص.", "You're out of credits.") : kind === "scan" ? tr("صوّر وجبتك أولًا.", "Take a photo of your meal first.") : kind === "fridge" ? tr("اكتب المكونات أو صوّرها أولًا.", "List the ingredients or take a photo first.") : tr("اكتب طلبك أولًا (٣ حروف على الأقل).", "Type your request first (at least 3 characters).")}</p>}
               </>
             )}
+            {dataNote}
             {kind === "chat" && !accepted && <p className="muted text-center">{tr("وافق على التنبيه الصحي في ملفك أولًا.", "Accept the health disclaimer in your profile first.")}</p>}
           </section>
 
@@ -412,6 +417,7 @@ function ChefInner() {
           onUnavailable={() => { setCamOpen(false); toast(tr("الكاميرا الداخلية غير متاحة هنا، هنفتح كاميرا الجهاز.", "In-app camera isn't available here; opening your device camera."), "ok"); setTimeout(() => nativeCamRef.current?.click(), 200); }}
         />
       )}
+      {consentSheet}
     </div>
   );
 }

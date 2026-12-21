@@ -4,6 +4,7 @@ import { outputIsSafe, REFUSAL_AR, safeRefusalText } from "./safety";
 import { AiRefused, AiUnusable, type ProfileContext } from "./recipe";
 import { langInstruction } from "./lang";
 import { prefsLines } from "./context";
+import { GENTLE_MOVE_AR } from "./person";
 
 export type CoachKind = "recipe" | "workout" | "challenge";
 export const COACH_KINDS: CoachKind[] = ["recipe", "workout", "challenge"];
@@ -43,6 +44,7 @@ function profileNotes(p: ProfileContext) {
   if (p.goal === "gain") l.push("هدف المستخدم بناء عضلات.");
   if (p.conditions.includes("pregnancy")) l.push("المستخدمة حامل: اجعل النشاط خفيفًا جدًا وبدون تمارين مجهدة أو على البطن أو بالاستلقاء المطوّل.");
   if (p.conditions.includes("hypertension") || p.conditions.includes("diabetes")) l.push("المستخدم أعلن حالة صحية مزمنة: اجعل الشدة منخفضة إلى متوسطة وانصح بالتوقف عند أي تعب غير معتاد.");
+  if (p.gentle) l.push(GENTLE_MOVE_AR);
   return l.join("\n");
 }
 

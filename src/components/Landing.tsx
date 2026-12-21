@@ -2,17 +2,20 @@
 import Link from "next/link";
 import { Icon } from "./Icon";
 import { useApp } from "./AppProvider";
-import { TagChips } from "./MealCard";
+import { SampleWeek } from "./SampleWeek";
 import { PricingGrid, type PriceItem } from "./Pricing";
 import { Spinner, DevLogin } from "./ui";
 import type { MealSeed } from "@/data/meals";
 import type { ChallengeSeed } from "@/data/challenges";
+import type { SampleWeek as SampleWeekData } from "@/server/sample-week";
+import { PLUS_TRIAL_DAYS } from "@/config/pricing";
 
-export function Landing({ items, trial, meal, challenge, ingredientsEn }: { items: PriceItem[]; trial: number; meal: MealSeed; challenge: ChallengeSeed; ingredientsEn?: { item: string }[] }) {
+export function Landing({ items, trial, meal, challenge, sample, mealCount }: { items: PriceItem[]; trial: number; meal: Pick<MealSeed, "name_ar" | "name_en" | "calories" | "protein_g">; challenge: ChallengeSeed; sample: SampleWeekData; mealCount: number }) {
   const { tr, lang, me, signIn, signingIn, devSignIn } = useApp();
+  const plus = items.find((i) => i.key === "plan_monthly");
   const steps = [
     { icon: "check", ar: "تحدي كل يوم", en: "A challenge every day", d_ar: "٣ تحديات صغيرة تبني عادة صحية وتحافظ على سلسلتك.", d_en: "Three small challenges that build habits and keep your streak alive." },
-    { icon: "utensils", ar: "وجبات مصرية رخيصة", en: "Affordable meals", d_ar: "فطار وغدا وعشا من فول وعدس وبيض وقريش، بالسعرات والتكلفة.", d_en: "Breakfast, lunch and dinner from foul, lentils, eggs and cottage cheese, with calories and cost." },
+    { icon: "utensils", ar: "وجبات مصرية رخيصة", en: "Affordable meals", d_ar: "فطار وغدا وعشا من فول وعدس وبيض وقريش، بالسعرات والبروتين.", d_en: "Breakfast, lunch and dinner from foul, lentils, eggs and cottage cheese, with calories and protein." },
     { icon: "sparkles", ar: "Healthy AI", en: "Healthy AI", d_ar: "اطلب وجبة أو تمرينًا أو تحدي ٧ أيام واحصل على إجابة كاملة تناسبك بطلب واحد.", d_en: "Ask for a meal, a workout or a 7-day challenge and get a complete, personal answer for 1 request." },
     { icon: "plan", ar: "نظام غذائي شخصي", en: "A personal diet plan", d_ar: "خطة أسبوعية من ملفك الصحي تتجدد مع وزنك.", d_en: "A weekly plan from your own profile that updates with your weight." },
   ];
@@ -36,25 +39,46 @@ export function Landing({ items, trial, meal, challenge, ingredientsEn }: { item
             <p className="mt-3 text-sm font-semibold text-ink-soft">{tr("تسجيل الدخول بحساب Pi فقط، بدون إيميل أو كلمة مرور. من متصفح عادي ستؤكد الدخول داخل Pi Browser ثم تعود هنا.", "Sign-in is with your Pi account only: no email, no password. From a regular browser you confirm in Pi Browser, then come back here.")}</p>
           </div>
 
-          <div className="mx-auto w-full max-w-md space-y-3">
-            <div className="card flex items-center gap-3 !p-4">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-600"><Icon name="drop" size={26} /></span>
-              <div className="flex-1"><p className="text-xs font-extrabold text-ink-soft">{tr("مثال: تحدي اليوم", "Sample: today's challenge")}</p><p className="font-extrabold">{lang === "ar" ? challenge.title_ar : challenge.title_en}</p></div>
-              <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-brand-300 text-brand-600"><Icon name="check" size={24} /></span>
-            </div>
-            <div className="card !p-0">
+          <div className="mx-auto w-full max-w-md">
+            <article className="card overflow-hidden !p-0 shadow-lg">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/foul-balady-640.webp" srcSet="/foul-balady-640.webp 640w, /foul-balady-1200.webp 1200w" sizes="(min-width: 480px) 448px, 100vw" width={640} height={480} fetchPriority="high" alt={tr("طبق فول مدمس بالليمون ورغيف عيش بلدي", "A bowl of foul medames with lemon and a baladi loaf")} className="aspect-[4/3] w-full object-cover" />
               <div className="space-y-2 p-4">
-                <p className="text-xs font-extrabold text-ink-soft">{tr("مثال: وجبة اليوم", "Sample: meal of the day")}</p>
-                <p className="font-extrabold">{lang === "ar" ? meal.name_ar : meal.name_en}</p>
+                <p className="text-xs font-extrabold text-brand-700">{tr("فطار مألوف، بأرقام واضحة", "A familiar breakfast, with clear numbers")}</p>
+                <p className="text-lg font-extrabold leading-snug">{lang === "ar" ? meal.name_ar : meal.name_en}</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-ink-soft">
-                  <span className="inline-flex items-center gap-1"><Icon name="flame" size={15} className="text-sun-500" />{meal.calories} {tr("سعرة", "kcal")}</span>
-                  <span className="inline-flex items-center gap-1"><Icon name="bolt" size={15} className="text-brand-600" />{meal.protein_g} {tr("جم بروتين", "g protein")}</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="flame" size={15} className="text-sun-500" />{lang === "ar" ? meal.calories.toLocaleString("ar-EG") : meal.calories} {tr("سعرة", "kcal")}</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="bolt" size={15} className="text-brand-600" />{lang === "ar" ? meal.protein_g.toLocaleString("ar-EG") : meal.protein_g} {tr("جم بروتين", "g protein")}</span>
                 </div>
-                <p className="text-sm font-semibold"><span className="text-ink-soft">{tr("المكونات: ", "Ingredients: ")}</span>{(lang === "en" && ingredientsEn ? ingredientsEn : meal.ingredients).map((i) => i.item).join(tr("، ", ", "))}</p>
-                <TagChips tags={meal.tags} />
+                <a href="#sample-week" className="flex min-h-11 items-center justify-between gap-2 border-t border-line pt-2 text-sm font-extrabold text-brand-700">{tr("شاهده داخل خطة أسبوع كاملة", "See it inside a full week's plan")}<Icon name="chevronD" size={18} /></a>
               </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="sample-week" className="mx-auto max-w-6xl scroll-mt-20 py-10">
+        <div className="mx-auto mb-6 max-w-2xl text-center">
+          <h2 className="h1">{tr("التحدي اليومي مجاني. الخطة الأسبوعية في Healthy Plus", "The daily challenge is free. The weekly plan is Healthy Plus")}</h2>
+        </div>
+        <div className="grid items-start gap-5 lg:grid-cols-[2fr_3fr]">
+          <div className="space-y-4">
+            <div className="card">
+              <p className="text-sm font-extrabold text-ink-soft">{tr("مجانًا، كل يوم", "Free, every day")}</p>
+              <ul className="mt-3 space-y-2 text-sm font-semibold">
+                {[tr(`٣ تحديات صغيرة، مثل: ${challenge.title_ar}`, `Three small challenges, like: ${challenge.title_en}`), tr(`${mealCount.toLocaleString("ar-EG")} وجبة بالسعرات والبروتين والخطوات`, `${mealCount} meals with calories, protein and steps`), tr("يوميات الأكل وتتبّع المياه والوزن", "Food diary, water and weight tracking")].map((b) => <li key={b} className="flex gap-2"><Icon name="check" size={16} className="mt-1 shrink-0 text-brand-600" />{b}</li>)}
+              </ul>
+            </div>
+            <div className="card !border-sun-400 bg-gradient-to-br from-sun-50 to-white">
+              <p className="text-sm font-extrabold text-sun-600">Healthy Plus</p>
+              <ul className="mt-3 space-y-2 text-sm font-semibold">
+                {[tr("وجبات ٧ أيام على مقاس هدفك وجسمك", "Seven days of meals sized to your goal and body"), tr("قائمة مشتريات جاهزة لكل أسبوع", "A ready shopping list for each week"), tr(`${plus?.credits.toLocaleString("ar-EG") ?? "٦٠"} طلب Healthy AI وتقرير أسبوعي`, `${plus?.credits ?? 60} Healthy AI requests and a weekly report`)].map((b) => <li key={b} className="flex gap-2"><Icon name="check" size={16} className="mt-1 shrink-0 text-sun-600" />{b}</li>)}
+              </ul>
+              {plus && <p className="mt-4 text-2xl font-extrabold tabular-nums">{plus.pricePi} Pi <span className="text-sm font-bold text-ink-soft">/ {tr("٣٠ يومًا، دفعة واحدة", "30 days, one payment")}</span></p>}
+              <p className="muted mt-2">{tr(`أكمل تحدي ٧ أيام وجرّبه ${PLUS_TRIAL_DAYS.toLocaleString("ar-EG")} أيام مجانًا.`, `Finish the 7-day challenge and try it free for ${PLUS_TRIAL_DAYS} days.`)}</p>
             </div>
           </div>
+          <SampleWeek week={sample} />
         </div>
       </section>
 

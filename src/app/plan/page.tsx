@@ -9,12 +9,15 @@ import { EmptyState, Gate, Notice, PageHeader, PageSkeleton, Sheet, Spinner } fr
 import { DisclaimerBanner, PaySheet } from "@/components/Domain";
 import { PricingGrid, type PriceItem } from "@/components/Pricing";
 import { Icon } from "@/components/Icon";
+import { SampleWeek } from "@/components/SampleWeek";
+import type { SampleWeek as SampleWeekData } from "@/server/sample-week";
+import { useAiConsent } from "@/components/AiConsent";
 import { EatTabs } from "@/components/EatTabs";
 import { ShareLink } from "@/components/ShareLink";
 import type { StoredPlan } from "@/server/plan";
 
 type Report = { week_start: string; weight_change: number | null; current_weight: number | null; streak: number; challenges_completed: number; favourite_meal: { name_ar: string; name_en: string } | null; avg_water: number | null; tip_ar: string; tip_en: string; insight?: string };
-type PlanResp = { subscribed: boolean; week?: string; current?: StoredPlan | null; next?: StoredPlan | null; balances?: Balances; regenerateCost?: number; safety?: { cautions: { ar: string; en: string }[]; doctor_note: { ar: string; en: string } | null } };
+type PlanResp = { subscribed: boolean; sample?: SampleWeekData; week?: string; current?: StoredPlan | null; next?: StoredPlan | null; balances?: Balances; regenerateCost?: number; safety?: { cautions: { ar: string; en: string }[]; doctor_note: { ar: string; en: string } | null } };
 const TYPE = { breakfast: ["فطار", "Breakfast", "sun"], lunch: ["غدا", "Lunch", "utensils"], dinner: ["عشا", "Dinner", "moon"], snack: ["سناك", "Snack", "leaf"] } as const;
 
 type ShopItem = { key: string | null; item: string; item_en: string; group: string; uses: number; sample: string[] };
@@ -56,6 +59,7 @@ function Inner() {
   const { tr, lang, toast, errMsg, refresh, me } = useApp();
   const [d, setD] = useState<PlanResp | null>(null);
   const [which, setWhich] = useState<"current" | "next">("current");
+  const { ask, sheet: consentSheet } = useAiConsent();
   const [busy, setBusy] = useState(false);
   const [askRegen, setAskRegen] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
@@ -92,10 +96,11 @@ function Inner() {
           {plan && <button className="btn-primary w-full sm:w-auto" onClick={() => setBuy(plan)} disabled={!me?.profile.kyc_verified}><Icon name="pi" />{tr("اشترك في Healthy Plus", "Subscribe to Healthy Plus")}</button>}
           {!me?.profile.kyc_verified && <Notice tone="warn" icon="shieldCheck">{tr("الاشتراك متاح لحسابات Pi الموثقة (KYC) فقط.", "Subscribing needs a KYC-verified Pi account.")}</Notice>}
         </div>
+        {d.sample && <SampleWeek week={d.sample} />}
         {teaser && <ReportTeaser streak={teaser.streak} challenges={teaser.challenges_completed} />}
         <DisclaimerBanner conditions={me?.profile.conditions} />
         {offer && <PricingGrid items={offer.items} trial={offer.trialCredits} />}
-        <PaySheet item={buy} onClose={() => setBuy(null)} onPaid={() => { refresh(); load(); }} />
+        <PaySheet item={buy} onClose={() => { setBuy(null); load(); }} onPaid={refresh} />
       </div>
     );
   }
@@ -156,7 +161,9 @@ function Inner() {
             <div className="card flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sun-50 text-sun-600"><Icon name="flame" size={26} /></span><div><p className="text-xs font-bold text-ink-soft">{tr("السعرات اليومية", "Daily calories")}</p><p className="text-2xl font-extrabold tabular-nums">{plan.daily_calorie_target}</p></div></div>
             <div className="card flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-600"><Icon name="drop" size={26} /></span><div><p className="text-xs font-bold text-ink-soft">{tr("المياه اليومية", "Daily water")}</p><p className="text-2xl font-extrabold tabular-nums">{plan.daily_water_target} <span className="text-sm">{tr("أكواب", "cups")}</span></p></div></div>
           </div>
-          {plan.plan.notes.gaps_unfilled > 0 && <Notice tone="info">{tr("بعض الوجبات لم يتوفر لها بديل مناسب لحالتك في الكتالوج.", "Some slots had no suitable catalogue meal for your conditions.")}</Notice>}
+          {plan.plan.notes.gaps_unfilled > 0 && plan.plan.notes.ai_consent_needed ? (
+            <Notice tone="info"><div className="flex flex-wrap items-center gap-3"><span className="min-w-0 flex-1">{tr("بعض الوجبات تنتظر Healthy AI ليقترحها. راجع ما يُرسل ووافق لنكمّل خطتك مجانًا.", "Some meals are waiting for Healthy AI to suggest them. Review what is sent and agree, and we complete your plan for free.")}</span><button className="btn-soft btn-sm" disabled={busy} onClick={async () => { if (!(await ask())) return; setBusy(true); await load(); setBusy(false); }}>{tr("راجع ووافق", "Review and agree")}</button></div></Notice>
+          ) : plan.plan.notes.gaps_unfilled > 0 && <Notice tone="info">{tr("بعض الوجبات لم يتوفر لها بديل مناسب لحالتك في الكتالوج.", "Some slots had no suitable catalogue meal for your conditions.")}</Notice>}
           <p className="muted">{tr("الأرقام اليومية تطابق هدفك. «حصة ١٫٥×» تعني حصة ونصف من الوجبة نفسها، والسناك يكمّل باقي اليوم. السعرات والبروتين المعروضة محسوبة على الحصة المعدّلة.", "Each day matches your target. \"portion 1.5×\" means one and a half servings of that meal, and snacks fill the rest of the day. The calories and protein shown are for the adjusted portion.")}</p>
           <div className="space-y-3">
             {plan.plan.days.map((day) => (
@@ -193,9 +200,11 @@ function Inner() {
             </div>
             {report.insight && <div className="rounded-2xl border border-brand-200 bg-white p-3.5"><p className="mb-1 flex items-center gap-1.5 text-xs font-extrabold text-brand-700"><Icon name="sparkles" size={15} />{tr("ملخص Healthy AI لأسبوعك", "Healthy AI's take on your week")}</p><p className="text-sm font-semibold leading-relaxed">{report.insight}</p></div>}
             <Notice tone="ok" icon="sparkles">{tr(report.tip_ar, report.tip_en)}</Notice>
+            {!report.insight && !me?.profile.ai_consent_at && <button className="btn-soft btn-sm" disabled={busy} onClick={async () => { if (await ask()) makeReport(); }}><Icon name="sparkles" size={16} />{tr("أضف ملخص Healthy AI", "Add a Healthy AI summary")}</button>}
           </>
         ) : <p className="muted">{tr("اضغط تحديث التقرير لإنشاء تقرير هذا الأسبوع.", "Press Update report to create this week's report.")}</p>}
       </section>
+      {consentSheet}
     </div>
   );
 }

@@ -249,3 +249,37 @@ test("Plus trial: once, no credits, never over a paid plan, and a purchase durin
   await pg.query("select hl_complete_purchase($1,'tx2',60,30)", [p2]);
   assert.equal(await g("bob"), false);
 });
+
+test("next-week offer: one per finished week from any streak path, backfill, consent columns, and a report that counts actions not clicks", async () => {
+  const pg = await db();
+  // someone whose 9-day streak was already running before the migration
+  await pg.exec("insert into hl_streaks (username, current_streak, longest_streak, last_completed_date, total_completed) values ('bob', 9, 9, current_date, 9)");
+  await pg.exec(readFileSync("supabase/migrations/0033_ai_consent_next_week.sql", "utf8").replace(/revoke all on [\s\S]*?;/g, "").replace(/grant (execute|select)[\s\S]*?;/g, ""));
+  const offers = async (u: string) => (await pg.query<{ completed_on: string; streak: number }>("select completed_on::text, streak from hl_week_offers where username = $1 order by streak", [u])).rows;
+  const back = await offers("bob");
+  assert.equal(back.length, 1); assert.equal(back[0].streak, 7);
+  const p = (await pg.query<{ ai_consent_at: string | null; ai_share_health: boolean }>("select ai_consent_at, ai_share_health from hl_profiles where username = 'alice'")).rows[0];
+  assert.equal(p.ai_consent_at, null); assert.equal(p.ai_share_health, false); // nobody is opted in by the migration
+
+  const day = (n: number, d: number) => pg.query("insert into hl_streaks (username, current_streak, longest_streak, last_completed_date, total_completed) values ('alice', $1, $1, current_date - $2::int, $1) on conflict (username) do update set current_streak = $1, last_completed_date = current_date - $2::int", [n, d]);
+  for (let n = 1; n <= 6; n++) await day(n, 14 - n);
+  assert.equal((await offers("alice")).length, 0);
+  await day(7, 7); await day(7, 7); // the same day saved twice
+  assert.equal((await offers("alice")).length, 1);
+  for (let n = 8; n <= 14; n++) await day(n, 14 - n);
+  assert.deepEqual((await offers("alice")).map((o) => o.streak), [7, 14]);
+  await day(1, 0); // a broken streak creates nothing
+  assert.equal((await offers("alice")).length, 2);
+
+  await assert.rejects(pg.query("update hl_week_offers set answer = 'accepted' where username = 'alice'")); // accepting needs a focus and a start
+  await pg.exec("update hl_week_offers set seen_at = now(), answer = 'accepted', focus = 'water', starts_on = completed_on + 1 where username = 'alice' and streak = 7");
+  await pg.exec("update hl_week_offers set seen_at = now(), answer = 'declined' where username = 'bob'");
+  const rep = async () => (await pg.query<{ r: Record<string, number> & { by_focus: { focus: string; continued: number }[] } }>("select hl_admin_next_week(90) r")).rows[0].r;
+  let r = await rep();
+  assert.deepEqual([r.finished, r.people, r.seen, r.accepted, r.declined, r.started, r.continued].map(Number), [3, 2, 2, 1, 1, 1, 0]);
+  await pg.exec("insert into hl_challenges (id, type, title_ar, title_en) values ('w1','water','م','w')");
+  await pg.exec("insert into hl_user_challenges (username, challenge_id, date, status) values ('alice','w1', current_date - 5, 'completed'), ('bob','w1', current_date, 'completed')");
+  r = await rep();
+  assert.equal(Number(r.continued), 1); assert.equal(Number(r.by_focus[0].continued), 1);
+  assert.equal(Number(r.others_kept), 1, "bob declined but still did a challenge afterwards");
+});

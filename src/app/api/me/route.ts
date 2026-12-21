@@ -8,6 +8,7 @@ import { rateLimit } from "@/server/ratelimit";
 import { validTz } from "@/lib/dates";
 import { latestWeight, logWeight } from "@/server/weight";
 import { homeRegion } from "@/lib/region";
+import { aiProviderName } from "@/server/ai/person";
 import { ALLERGENS, EQUIPMENT, JOINTS, LEVELS, cleanDislikes } from "@/lib/ai-prefs";
 
 export const GET = route(async (req) => {
@@ -25,7 +26,7 @@ export const GET = route(async (req) => {
   // The Plus look (colour, avatar icon) and the member-since date exist only while Plus is active.
   const plusOn = !!balances?.planActive;
   const since = plusOn ? (await plusMembers([a.username]).catch(() => new Map<string, string>())).get(a.username) ?? null : null;
-  return ok({ profile: { ...profile, accent: plusOn ? profile.accent ?? null : null, avatar: plusOn ? profile.avatar ?? null : null, plus_since: since, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
+  return ok({ profile: { ...profile, accent: plusOn ? profile.accent ?? null : null, avatar: plusOn ? profile.avatar ?? null : null, plus_since: since, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, aiProvider: aiProviderName(), isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
 });
 
 const Patch = z.object({
@@ -53,6 +54,8 @@ const Patch = z.object({
   plan_autolog: z.boolean().optional(),
   reminder_hour: z.number().int().min(0).max(23).optional(),
   accept_disclaimer: z.boolean().optional(),
+  ai_consent: z.boolean().optional(),
+  ai_share_health: z.boolean().optional(),
   accent: z.enum(["blue", "purple", "rose"]).nullable().optional(),
   avatar: z.enum(["leaf", "heart", "bolt", "flame", "star", "trophy", "dumbbell", "carrot"]).nullable().optional(),
 });
@@ -61,7 +64,7 @@ export const PATCH = route(async (req) => {
   const a = await requireUser(req);
   const parsed = Patch.safeParse(await readJson(req));
   if (!parsed.success) throw E.bad("بيانات الملف الصحي غير صالحة.", "Invalid profile data.");
-  const { accept_disclaimer, ...fields } = parsed.data;
+  const { accept_disclaimer, ai_consent, ...fields } = parsed.data;
   // Colour and avatar icon are Healthy Plus perks (clearing them is always allowed).
   if ((fields.accent || fields.avatar) && !(await hasActivePlan(a.username))) throw E.needPlan();
   // A weight typed in the profile is a dated log entry like any other (one source of truth); it is not written to the profile directly.
@@ -76,6 +79,10 @@ export const PATCH = route(async (req) => {
     if (Date.now() - last < 7 * 86400_000) throw E.bad("يمكن تغيير المنطقة الزمنية مرة كل أسبوع.", "The time zone can be changed once a week.");
     update.timezone = validTz(fields.timezone);
     update.timezone_changed_at = new Date().toISOString();
+  }
+  if (ai_consent !== undefined) {
+    update.ai_consent_at = ai_consent ? a.profile.ai_consent_at ?? new Date().toISOString() : null;
+    if (!ai_consent) update.ai_share_health = false; // withdrawing turns everything off
   }
   if (accept_disclaimer) {
     if (!merged.age || !merged.goal) throw E.bad("العمر والهدف مطلوبان قبل الموافقة.", "Age and goal are required before accepting.");
@@ -99,7 +106,7 @@ export const DELETE = route(async (req) => {
   if ((confirm ?? "").toLowerCase() !== a.username.toLowerCase()) throw E.bad("اكتب اسم المستخدم للتأكيد.", "Type your username to confirm.");
   const u = a.username;
   const del = async (t: string, col = "username") => must(await db().from(t).delete().eq(col, u));
-  for (const t of ["hl_weight_logs", "hl_habit_logs", "hl_diet_plans", "hl_weekly_reports", "hl_user_challenges", "hl_streaks", "hl_badges", "hl_favourites", "hl_recipe_likes", "hl_recipe_messages", "hl_group_challenge_members", "hl_push_subscriptions", "hl_food_log", "hl_duos", "hl_ai_requests"]) {
+  for (const t of ["hl_weight_logs", "hl_habit_logs", "hl_diet_plans", "hl_weekly_reports", "hl_user_challenges", "hl_streaks", "hl_badges", "hl_favourites", "hl_recipe_likes", "hl_recipe_messages", "hl_group_challenge_members", "hl_push_subscriptions", "hl_food_log", "hl_duos", "hl_week_offers", "hl_ai_requests"]) {
     if (t === "hl_ai_requests") continue; // recipes reference requests: delete recipes first
     await del(t);
   }
@@ -110,7 +117,7 @@ export const DELETE = route(async (req) => {
   // referral rows are kept (usernames only) so the per-inviter cap and one-reward-per-invite rules survive deletion
   await del("hl_group_challenge_checks");
   must(await db().from("hl_profiles").update({
-    age: null, sex: null, weight_kg: null, height_cm: null, goal: null, activity: null, conditions: [], allergies: [], dislikes: null, equipment: [], fitness_level: null, avoid_joints: [], household: null, disclaimer_accepted_at: null,
+    age: null, sex: null, weight_kg: null, height_cm: null, goal: null, activity: null, conditions: [], allergies: [], dislikes: null, equipment: [], fitness_level: null, avoid_joints: [], household: null, disclaimer_accepted_at: null, ai_consent_at: null, ai_share_health: false,
     leaderboard_visible: false, deleted_at: new Date().toISOString(), token_version: (a.profile.token_version ?? 0) + 1, updated_at: new Date().toISOString(),
   }).eq("username", u));
   return ok({ deleted: true });

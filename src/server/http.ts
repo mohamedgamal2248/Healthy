@@ -13,6 +13,8 @@ export const E = {
     new HttpError(403, "kyc_required", "هذه الميزة متاحة فقط لحسابات Pi الموثقة (KYC). أكمل توثيق هويتك في تطبيق Pi ثم حاول مرة أخرى.", "This feature is only available to KYC-verified Pi accounts. Complete KYC in the Pi app and try again."),
   disclaimer: () =>
     new HttpError(403, "disclaimer_required", "يرجى قراءة التنبيه الصحي والموافقة عليه من صفحة الملف الشخصي قبل المتابعة.", "Please read and accept the health disclaimer in your profile first."),
+  aiConsent: () =>
+    new HttpError(403, "ai_consent_required", "قبل أول طلب، راجع البيانات التي تُرسل لمزوّد الذكاء الاصطناعي ووافق عليها.", "Before your first request, please review what is sent to the AI provider and agree."),
   admin: () => new HttpError(403, "forbidden", "هذه الصفحة للمالك فقط.", "Owner only."),
   notFound: () => new HttpError(404, "not_found", "غير موجود.", "Not found."),
   bad: (ar = "بيانات غير صالحة.", en = "Invalid input.") => new HttpError(400, "bad_request", ar, en),

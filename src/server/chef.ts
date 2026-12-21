@@ -1,6 +1,6 @@
 import { db, must } from "./supabase";
 import { HttpError, E } from "./http";
-import type { Auth } from "./auth";
+import { assertAiConsent, type Auth } from "./auth";
 import { AI_LIMITS, CHAT, RECIPE_COST } from "@/config/pricing";
 import { spendCredit, refundCredit } from "./credits";
 import { aiConfigured, AiNotConfigured, trackUsage, estimateCostUsd, type Usage } from "./ai/provider";
@@ -10,6 +10,7 @@ import { enforceGenerationLimits, withDeadline } from "./ai/limits";
 import { analyzeMealPhoto, validImage, type Scan } from "./ai/scan";
 import { chatInputProblem, generateChat, type ChatTurn } from "./ai/chat";
 import { generateFridge, refineRecipe, refineWorkout, isRecipeRefine, isWorkoutRefine, cleanNote, type Fridge } from "./ai/extra";
+import { aiPerson } from "./ai/person";
 import { ctxKey, dayCtxFrom, prefsFromProfile, type DayCtx } from "./ai/context";
 import { foodDay } from "./food";
 import { addDays } from "@/lib/dates";
@@ -32,7 +33,7 @@ export type RecipeContent = CoachContent;
 const CACHE_DAYS = 30;
 /** Same kind + request text + goal + declared conditions => same cached answer (saves provider cost). */
 /** Bump when the prompts change so answers made under old rules are not served from the cache. */
-export const PROMPT_VERSION = "p2026-11-26";
+export const PROMPT_VERSION = "p2026-12-21";
 export function recipeCacheKey(text: string, goal: string | null, conditions: string[], kind: CoachKind = "recipe", lang: "ar" | "en" = "ar", extra = ""): string {
   const norm = text.toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
   return createHash("sha256").update(`${PROMPT_VERSION}|${kind}|${lang}|${norm}|${goal ?? ""}|${[...conditions].sort().join(",")}${extra ? `|${extra}` : ""}`).digest("hex");
@@ -129,6 +130,7 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
   if (text.length < 3 || text.length > AI_LIMITS.maxPromptChars) throw E.bad(`اكتب طلبًا قصيرًا (٣ إلى ${AI_LIMITS.maxPromptChars} حرفًا).`, `Keep your request short (3 to ${AI_LIMITS.maxPromptChars} characters).`);
   refuseIfUnsafeRequest(text);
+  assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("generate");
   await enforceGenerationLimits(a.username);
@@ -150,10 +152,11 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
       (async () => {
         const prefs = prefsFromProfile(a.profile);
         const day = kind === "recipe" ? await dayContext(a) : null;
-        const key = recipeCacheKey(text, a.profile.goal, a.profile.conditions, kind, lang, ctxKey(prefs, day));
+        const person = aiPerson(a.profile);
+        const key = recipeCacheKey(text, person.goal, person.conditions, kind, lang, `${ctxKey(prefs, day)}${person.gentle ? "|gentle" : ""}`);
         let o = await cachedOutput(key, kind, asksForBulk(text));
         if (!o) {
-          const ctx = { goal: a.profile.goal, conditions: a.profile.conditions, lang, prefs, day };
+          const ctx = { ...person, lang, prefs, day };
           o = kind === "recipe" ? await generateRecipe(text, ctx) : await generateCard(kind, text, ctx);
           await db().from("hl_ai_cache").upsert({ key, recipe: o, hits: 0, created_at: new Date().toISOString() }, { onConflict: "key" });
         }
@@ -192,6 +195,7 @@ export async function scanMeal(a: Auth, image: unknown, note: unknown, uiLang?: 
   if (!validImage(image)) throw E.bad("الصورة غير صالحة أو كبيرة جدًا. التقط صورة أخرى (JPEG أو PNG أو WebP).", "The photo is invalid or too large. Take another one (JPEG, PNG or WebP).");
   const text = typeof note === "string" ? note.trim().slice(0, 200) : "";
   if (text) refuseIfUnsafeRequest(text);
+  assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("scan");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
@@ -208,7 +212,7 @@ export async function scanMeal(a: Auth, image: unknown, note: unknown, uiLang?: 
   }
   let usage: Usage = { tokensIn: 0, tokensOut: 0, searches: 0 };
   try {
-    const tracked = await trackUsage(() => withDeadline(analyzeMealPhoto(image, text, { goal: a.profile.goal, conditions: a.profile.conditions, allergies: prefsFromProfile(a.profile).allergies }, lang)));
+    const tracked = await trackUsage(() => withDeadline(analyzeMealPhoto(image, text, { ...aiPerson(a.profile), allergies: prefsFromProfile(a.profile).allergies }, lang)));
     usage = tracked.usage;
     const scan = tracked.result;
     const content: CoachContent = { kind: "scan", scan, cautions: cautionsFor(a.profile.conditions), doctor_note: hasMedicalFlag(a.profile.conditions) ? { ar: DOCTOR_NOTE_AR, en: DOCTOR_NOTE_EN } : null };
@@ -240,6 +244,7 @@ export async function fridgeMeals(a: Auth, imageIn: unknown, textIn: unknown, ui
   if (image !== null && !validImage(image)) throw E.bad("الصورة غير صالحة أو كبيرة جدًا. التقط صورة أخرى (JPEG أو PNG أو WebP).", "The photo is invalid or too large. Take another one (JPEG, PNG or WebP).");
   if (!image && text.length < 3) throw E.bad("صوّر ما عندك أو اكتب المكونات.", "Take a photo of what you have, or list the ingredients.");
   if (text) refuseIfUnsafeRequest(text);
+  assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("fridge");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
@@ -258,7 +263,7 @@ export async function fridgeMeals(a: Auth, imageIn: unknown, textIn: unknown, ui
   try {
     const tracked = await trackUsage(() => withDeadline((async () => {
       const day = await dayContext(a);
-      return generateFridge(text, image as string | null, { goal: a.profile.goal, conditions: a.profile.conditions, lang, prefs: prefsFromProfile(a.profile), day });
+      return generateFridge(text, image as string | null, { ...aiPerson(a.profile), lang, prefs: prefsFromProfile(a.profile), day });
     })()));
     usage = tracked.usage;
     const fridge = tracked.result;
@@ -299,6 +304,7 @@ export async function refineResult(a: Auth, id: string, action: unknown, noteIn:
   if (forRecipe ? kind !== "recipe" || !row.content.recipe : kind !== "workout" || !row.content.card) throw E.bad("هذا التعديل غير متاح لهذا النوع.", "This change isn't available for this type.");
   const note = action === "swap" ? cleanNote(noteIn) : "";
   if (action === "swap" && note.length < 2) throw E.bad("اكتب اسم المكوّن اللي عايز تبدله.", "Type the ingredient you want to replace.");
+  assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("refine");
 
@@ -311,7 +317,7 @@ export async function refineResult(a: Auth, id: string, action: unknown, noteIn:
   const req = must(await db().from("hl_ai_requests").insert({ username: a.username, type: "follow-up", input_summary: `[refine:${action as string}] ${id}`.slice(0, 200), credit_cost: 0, status: "pending" }).select("id").single()) as { id: string };
   await assertSoleInFlight(a.username, req.id);
   const lang = asLang(uiLang, a.profile.language === "en" ? "en" : "ar");
-  const ctx = { goal: a.profile.goal, conditions: a.profile.conditions, lang, prefs: prefsFromProfile(a.profile) };
+  const ctx = { ...aiPerson(a.profile), lang, prefs: prefsFromProfile(a.profile) };
   let usage: Usage = { tokensIn: 0, tokensOut: 0, searches: 0 };
   try {
     const tracked = await trackUsage(() => withDeadline<Recipe | Card>(forRecipe ? refineRecipe(row.content.recipe!, action as never, note, ctx) : refineWorkout(row.content.card!, action as never, ctx)));
@@ -372,6 +378,7 @@ export async function chatTurnReply(a: Auth, messagesIn: unknown, uiLang?: unkno
   if (problem) throw E.bad(`الرسالة طويلة. الحد ${CHAT.maxUserWords} كلمة.`, `That message is too long. The limit is ${CHAT.maxUserWords} words.`);
   const text = last.content;
   refuseIfUnsafeRequest(text);
+  assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("chat");
   const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
@@ -390,7 +397,7 @@ export async function chatTurnReply(a: Auth, messagesIn: unknown, uiLang?: unkno
   try {
     const tracked = await trackUsage(() => withDeadline((async () => {
       const day = await dayContext(a);
-      return generateChat(turns, { goal: a.profile.goal, conditions: a.profile.conditions, lang, prefs: prefsFromProfile(a.profile), day });
+      return generateChat(turns, { ...aiPerson(a.profile), lang, prefs: prefsFromProfile(a.profile), day });
     })(), CHAT.timeoutMs), CHAT.timeoutMs);
     usage = tracked.usage;
     const out = tracked.result;

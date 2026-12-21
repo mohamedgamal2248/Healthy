@@ -2,6 +2,7 @@ import { db, must } from "@/server/supabase";
 import { ok, route } from "@/server/http";
 import { requireUser } from "@/server/auth";
 import { ensureToday, reminderFrom } from "@/server/challenges";
+import { currentOffer } from "@/server/next-week";
 import { effectiveStreak, freezeAvailable, isFrozen } from "@/lib/streak";
 import { mealsFromPlanDay, mealsOfTheDay } from "@/server/meals";
 import { planToday } from "@/server/autolog";
@@ -27,12 +28,13 @@ export const GET = route(async (req) => {
   // Three parallel calls in total: today's challenges (may insert today's picks), the cached catalogue, and ONE
   // database function that returns everything else per user (streak, badges, diary, balances, group...).
   const kyc = !!a.profile.kyc_verified;
-  const [{ rows, swapUsed }, rotation, bundle, planDay, group] = await Promise.all([
+  const [{ rows, swapUsed }, rotation, bundle, planDay, group, nextWeek] = await Promise.all([
     timed(ensureToday(a), "challenges", tm),
     timed(mealsOfTheDay(a.today), "meals", tm),
     timed(Promise.resolve(db().rpc("hl_today_bundle", { p_user: a.username, p_today: a.today, p_week: weekStart(a.today), p_kyc: kyc })).then((r) => must(r) as Bundle), "bundle", tm),
     timed(planToday(a), "plan", tm),
     timed(kyc ? currentGroup(a.today).then(async (g) => ({ g, counts: await groupCounts(g, a.today) })).catch(() => null) : Promise.resolve(null), "group", tm),
+    timed(currentOffer(a.username, a.today).catch(() => null), "nextweek", tm),
   ]);
   // The meals shown are the ones in the person's own weekly plan for today; without a plan (or for a slot an AI recipe fills) the daily rotation is used.
   const dayPlan = planDay.day;
@@ -71,6 +73,7 @@ export const GET = route(async (req) => {
     reminder,
     balances,
     community,
+    nextWeek,
     starter: { rewarded: bundle.trial, reward: TRIAL_CREDITS },
     checklist: { profile: !!a.profile.disclaimer_accepted_at, challenge: streak.total > 0, coach: bundle.coach },
     food: { totals: food.totals, calories: food.totals.calories, target: food.target, targets: food.targets, entries: food.entries.length, recent },
