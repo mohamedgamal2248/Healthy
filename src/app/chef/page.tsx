@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { wordCount } from "@/lib/words";
 import { useApp, type Balances } from "@/components/AppProvider";
 import { Gate, Notice, PageHeader, PageSkeleton, Spinner, Tabs } from "@/components/ui";
 import { LibraryView } from "@/components/Library";
@@ -21,7 +22,6 @@ type Recipe = { id: string; title: string; content: CoachContent; shared: boolea
 type Kind = "recipe" | "workout" | "challenge" | "scan" | "fridge" | "chat";
 type Msg = { role: "user" | "assistant"; content: string; warn?: boolean; low?: boolean; rep?: { reason: string; text: string } };
 type DayInfo = { totals: { calories: number; protein_g: number }; target: number | null; targets: { protein: number } | null; entries: unknown[] };
-const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
 const EXAMPLES: Record<Kind, { ar: string; en: string }[]> = {
   scan: [],
@@ -153,7 +153,7 @@ function ChefInner() {
     } finally { setBusy(false); }
   };
 
-  const chatWords = words(chatText);
+  const chatWords = wordCount(chatText);
   const chatTooLong = chatWords > CHAT.maxUserWords || chatText.length > CHAT.maxUserChars;
   const sendChat = async (override?: string) => {
     const text = (override ?? chatText).trim();
@@ -198,10 +198,10 @@ function ChefInner() {
     const left = day?.target ? Math.max(0, day.target - day.totals.calories) : 0;
     const k = Math.min(500, Math.max(120, Math.round(left / 2 / 10) * 10));
     setKind("recipe");
-    setPrompt(lang === "ar" ? `سناك أو وجبة خفيفة بحوالي ${k} سعرة${protLeft ? " وبروتين عالي" : ""} تكمّل يومي` : `A snack of about ${k} kcal${protLeft ? ", high protein," : ""} that completes my day`);
+    setPrompt(tr(`سناك أو وجبة خفيفة بحوالي ${k} سعرة${protLeft ? " وبروتين عالي" : ""} تكمّل يومي`, `A snack of about ${k} kcal${protLeft ? ", high protein," : ""} that completes my day`));
     window.scrollTo({ top: 420, behavior: "smooth" });
   };
-  const reviewDay = () => { setKind("chat"); sendChat(lang === "ar" ? "قيّم أكلي اليوم باختصار واقترح تعديل واحد" : "Review my eating today briefly and suggest one change"); };
+  const reviewDay = () => { setKind("chat"); sendChat(tr("قيّم أكلي اليوم باختصار واقترح تعديل واحد", "Review my eating today briefly and suggest one change")); };
   const report = async (key: string, k: Kind, reason: string, text: string) => {
     if (reported.includes(key)) return;
     setReported((r) => [...r, key]);
@@ -269,7 +269,7 @@ function ChefInner() {
               {SERVICES.map((x, i) => {
                 const on = kind === x.k;
                 return (
-                  <button key={x.k} role="radio" aria-checked={on} onClick={() => pickKind(x.k)} style={{ ["--i" as string]: i + 1 }} className={`fade-up relative flex min-h-[7.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 p-3 text-center transition duration-200 active:scale-95 ${on ? "border-brand-600 bg-brand-50 shadow-sm" : "border-line bg-white hover:border-brand-300"}`}>
+                  <button key={x.k} role="radio" aria-checked={on} onClick={() => pickKind(x.k)} style={{ ["--i" as string]: i + 1 }} className={`fade-up relative flex min-h-[7.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 p-3 text-center transition duration-200 active:scale-95 ${on ? "border-brand-600 bg-brand-50 shadow-sm" : "border-line bg-card hover:border-brand-300"}`}>
                     <span className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${on ? "scale-110 bg-brand-600 text-white" : "bg-brand-50 text-brand-600"}`}><Icon name={x.icon} size={24} /></span>
                     <span className="text-base font-extrabold leading-tight">{tr(x.ar, x.en)}</span>
                     <span className="text-xs font-semibold leading-snug text-ink-soft">{tr(x.subAr, x.subEn)}</span>
@@ -291,7 +291,7 @@ function ChefInner() {
                   <div className="max-h-[48vh] min-h-40 space-y-2.5 overflow-y-auto rounded-2xl bg-brand-50/60 p-2.5" aria-live="polite">
                     {chat.map((m, i) => (
                       <div key={i} className={`bubble-in flex flex-col gap-1 ${m.role === "user" ? "items-end" : "items-start"}`}>
-                        <p className={`max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed ${m.role === "user" ? "bg-brand-600 text-white" : m.warn ? "border border-sun-100 bg-sun-50 text-sun-600" : "border border-line bg-white text-ink"}`}>
+                        <p className={`max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed ${m.role === "user" ? "bg-brand-600 text-white" : m.warn ? "border border-sun-100 bg-sun-50 text-sun-600" : "border border-line bg-card text-ink"}`}>
                           {m.content}
                           {m.low && <span className="mt-1 block text-xs font-bold opacity-70">{tr("تقدير غير مؤكد. للدقة صوّر الوجبة أو راجع مختصًا.", "Not certain. For accuracy, scan the meal or check with a professional.")}</span>}
                           {m.warn && <span className="mt-1 block text-xs font-bold opacity-70">{tr("لم يُخصم كريدت.", "No credit was used.")}</span>}
@@ -299,13 +299,13 @@ function ChefInner() {
                         {m.warn && m.rep && <button className="text-xs font-extrabold text-brand-700 underline disabled:no-underline disabled:opacity-60" disabled={reported.includes(`c${i}`)} onClick={() => report(`c${i}`, "chat", m.rep!.reason, m.rep!.text)}>{reported.includes(`c${i}`) ? tr("تم إرسال البلاغ", "Report sent") : tr("ده مش صح؟ بلّغ", "Wrong? Report it")}</button>}
                       </div>
                     ))}
-                    {chatBusy && <div className="bubble-in flex justify-start"><p className="flex gap-1.5 rounded-2xl border border-line bg-white px-4 py-3" aria-label={tr("بيكتب…", "Typing…")}><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></p></div>}
+                    {chatBusy && <div className="bubble-in flex justify-start"><p className="flex gap-1.5 rounded-2xl border border-line bg-card px-4 py-3" aria-label={tr("بيكتب…", "Typing…")}><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></p></div>}
                     <div ref={chatEnd} />
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">{EXAMPLES.chat.map((e) => (<button key={e.ar} className="chip" onClick={() => setChatText(lang === "ar" ? e.ar : e.en)}>{lang === "ar" ? e.ar : e.en}</button>))}</div>
+                  <div className="flex flex-wrap gap-2">{EXAMPLES.chat.map((e) => (<button key={e.ar} className="chip" onClick={() => setChatText(tr(e.ar, e.en))}>{tr(e.ar, e.en)}</button>))}</div>
                 )}
-                {chat.length > 0 && <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">{QUICK.map((e) => (<button key={e.ar} className="chip shrink-0" disabled={chatBusy || !accepted || total === 0} onClick={() => sendChat(lang === "ar" ? e.ar : e.en)}>{lang === "ar" ? e.ar : e.en}</button>))}</div>}
+                {chat.length > 0 && <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">{QUICK.map((e) => (<button key={e.ar} className="chip shrink-0" disabled={chatBusy || !accepted || total === 0} onClick={() => sendChat(tr(e.ar, e.en))}>{tr(e.ar, e.en)}</button>))}</div>}
                 <div className="flex items-end gap-2">
                   <label className="block min-w-0 flex-1">
                     <span className="sr-only">{tr("سؤالك", "Your question")}</span>
@@ -336,7 +336,7 @@ function ChefInner() {
                   <>
                     <div className="grid grid-cols-2 gap-3">
                       <button className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 font-extrabold text-brand-800 transition active:scale-95" onClick={() => setCamOpen(true)}><Icon name="camera" size={32} />{tr("افتح الكاميرا", "Open camera")}</button>
-                      <button className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-white font-extrabold text-ink-soft transition active:scale-95" onClick={() => fileRef.current?.click()}><Icon name="image" size={32} />{tr("اختر من الصور", "Choose a photo")}</button>
+                      <button className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-card font-extrabold text-ink-soft transition active:scale-95" onClick={() => fileRef.current?.click()}><Icon name="image" size={32} />{tr("اختر من الصور", "Choose a photo")}</button>
                     </div>
                     <p className="muted">{tr("صوّر الوجبة من فوق وبإضاءة كويسة وخلّي الطبق كله ظاهر. Healthy AI بيقدّر المكونات والسعرات والبروتين.", "Shoot the meal from above in good light with the whole plate visible. Healthy AI estimates ingredients, calories and protein.")}</p>
                   </>
@@ -348,7 +348,7 @@ function ChefInner() {
             <p className="label">{tr(LABEL[kind].ar, LABEL[kind].en)}</p>
             {kind === "workout" && (
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr("مدة التمرين", "Workout length")}>
-                {[10, 15, 20, 30].map((m) => (<button key={m} className="chip" aria-pressed={dur === m} onClick={() => { setDur(m); setPrompt(lang === "ar" ? `تمرين منزلي ${m} دقيقة للمبتدئين` : `A ${m}-minute home workout for beginners`); }}>{m} {tr("دقيقة", "min")}</button>))}
+                {[10, 15, 20, 30].map((m) => (<button key={m} className="chip" aria-pressed={dur === m} onClick={() => { setDur(m); setPrompt(tr(`تمرين منزلي ${m} دقيقة للمبتدئين`, `A ${m}-minute home workout for beginners`)); }}>{m} {tr("دقيقة", "min")}</button>))}
               </div>
             )}
             <textarea className="field !min-h-20 resize-none py-3 leading-relaxed" rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={400} aria-label={tr(LABEL[kind].ar, LABEL[kind].en)} placeholder={tr(kind === "fridge" ? "مثال: بيض وجبنة قريش وطماطم وخيار" : kind === "recipe" ? "مثال: وجبة غدا ٣٠٠ سعرة وبروتين عالي" : kind === "workout" ? "مثال: تمرين منزلي ١٥ دقيقة للمبتدئين" : "مثال: تحدي ٧ أيام لشرب مياه أكتر", kind === "fridge" ? "e.g. eggs, cottage cheese, tomatoes, cucumber" : kind === "recipe" ? "e.g. a 300 kcal high-protein lunch" : kind === "workout" ? "e.g. a 15-minute beginner workout" : "e.g. a 7-day hydration challenge")} />
@@ -373,8 +373,8 @@ function ChefInner() {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              {kind === "recipe" && remaining !== null && remaining >= 150 && (() => { const k = Math.min(700, Math.max(200, Math.round(remaining / 2 / 10) * 10)); return <button className="chip" onClick={() => setPrompt(lang === "ar" ? `وجبة بحوالي ${k} سعرة تكمّل يومي` : `A ~${k} kcal meal that fits my day`)}>{tr(`وجبة بحوالي ${k} سعرة تناسب يومك`, `A ~${k} kcal meal that fits your day`)}</button>; })()}
-              {EXAMPLES[kind].map((e) => (<button key={e.ar} className="chip" onClick={() => setPrompt(lang === "ar" ? e.ar : e.en)}>{lang === "ar" ? e.ar : e.en}</button>))}
+              {kind === "recipe" && remaining !== null && remaining >= 150 && (() => { const k = Math.min(700, Math.max(200, Math.round(remaining / 2 / 10) * 10)); return <button className="chip" onClick={() => setPrompt(tr(`وجبة بحوالي ${k} سعرة تكمّل يومي`, `A ~${k} kcal meal that fits my day`))}>{tr(`وجبة بحوالي ${k} سعرة تناسب يومك`, `A ~${k} kcal meal that fits your day`)}</button>; })()}
+              {EXAMPLES[kind].map((e) => (<button key={e.ar} className="chip" onClick={() => setPrompt(tr(e.ar, e.en))}>{tr(e.ar, e.en)}</button>))}
             </div>
               </>
             )}

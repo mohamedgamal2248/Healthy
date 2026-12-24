@@ -52,7 +52,7 @@ export function PlusStyle() {
 /** Small "Plus" mark next to a name in the community lists. */
 export function PlusBadge({ big }: { big?: boolean }) {
   const { tr } = useApp();
-  return <span className={`inline-flex items-center gap-1 rounded-full bg-sun-50 font-extrabold leading-none text-sun-600 ring-1 ring-sun-200 ${big ? "px-2.5 py-1.5 text-xs" : "px-1.5 py-0.5 text-[10px]"}`} title={tr("مشترك Healthy Plus", "Healthy Plus member")}><Icon name="sparkles" size={big ? 14 : 10} />Plus</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-full bg-sun-50 font-extrabold leading-none text-sun-600 ring-1 ring-sun-200 ${big ? "px-2.5 py-1.5 text-xs" : "px-1.5 py-0.5 text-[.625rem]"}`} title={tr("مشترك Healthy Plus", "Healthy Plus member")}><Icon name="sparkles" size={big ? 14 : 10} />Plus</span>;
 }
 
 /** Free vs Healthy Plus, side by side. Free accounts that already exist keep everything; the limits are for new accounts. */
@@ -149,7 +149,7 @@ export function PlusInsights({ plus }: { plus: boolean }) {
     );
   }
   const max = Math.max(1, d?.target ?? 0, ...(d?.weeks.map((w) => w.kcal ?? 0) ?? []));
-  const fmt = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short" });
+  const fmt = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString(tr("ar-EG", "en-GB"), { day: "numeric", month: "short" });
   return (
     <section className="card space-y-3" aria-label={tr("إحصائيات Plus", "Plus insights")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -168,9 +168,9 @@ export function PlusInsights({ plus }: { plus: boolean }) {
             <div className="flex h-28 items-end gap-1.5" role="img" aria-label={tr("أعمدة المتوسط الأسبوعي", "Weekly average bars")}>
               {d.weeks.map((w) => (
                 <div key={w.start} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                  <span className="text-[10px] font-bold tabular-nums text-ink-soft">{w.kcal ?? ""}</span>
+                  <span className="text-[.625rem] font-bold tabular-nums text-ink-soft">{w.kcal ?? ""}</span>
                   <span className="w-full rounded-t-lg bg-brand-500" style={{ height: `${w.kcal ? Math.max(6, (w.kcal / max) * 70) : 3}%`, opacity: w.kcal ? 1 : 0.25 }} />
-                  <span className="truncate text-[10px] font-bold text-ink-soft">{fmt(w.start)}</span>
+                  <span className="truncate text-[.625rem] font-bold text-ink-soft">{fmt(w.start)}</span>
                 </div>
               ))}
             </div>

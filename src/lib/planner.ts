@@ -207,3 +207,33 @@ export function buildWeekPlan(opts: { meals: PlanMealRef[]; calorieTarget: numbe
   }
   return { days, gaps, calorieTarget: target };
 }
+
+/**
+ * Replace one meal or snack of a day with another that suits the person (same type, their condition tags, their own pool), then balance the
+ * day again. Meals not used elsewhere this week and close to the slot's calories come first. `tried` holds what this slot already showed, so
+ * repeated taps walk through the options. Returns the new meal's id, or null when nothing else fits. Changes `days` in place.
+ */
+export function swapSlot(days: PlanDay[], dayIndex: number, slotIndex: number, opts: { meals: PlanMealRef[]; calorieTarget: number; conditions: string[]; exclude?: (text: string) => boolean; tried?: string[] }): string | null {
+  const day = days[dayIndex], slot = day?.slots[slotIndex];
+  if (!slot) return null;
+  const req = requiredTags(opts.conditions);
+  const today = new Set(day.slots.map((s) => s.meal_id));
+  const week = new Map<string, number>();
+  for (const d of days) for (const s of d.slots) if (s.meal_id) week.set(s.meal_id, (week.get(s.meal_id) ?? 0) + 1);
+  const pool: { id: string; name_ar: string; name_en: string; calories: number; protein_g: number }[] = slot.type === "snack"
+    ? SNACKS.filter((x) => req.every((t) => x.tags.includes(t)) && !opts.exclude?.(`${x.name_ar} ${x.name_en}`))
+    : opts.meals.filter((m) => m.meal_type === slot.type && req.every((t) => m.tags.includes(t)));
+  const free = pool.filter((m) => !today.has(m.id));
+  const fresh = free.filter((m) => !opts.tried?.includes(m.id));
+  const score = (m: (typeof pool)[number]) => {
+    const servings = slot.type === "snack" ? 1 : Math.max(MIN_SERV, Math.min(MAX_SERV, roundStep(slot.calories / m.calories)));
+    return Math.abs(m.calories * servings - slot.calories) / slot.calories + Math.max(0, (m.protein_g * servings) / Math.max(slot.protein_g, 10) - 1.3) * 0.3 + (week.get(m.id) ?? 0) * 0.3;
+  };
+  const pick = (fresh.length ? fresh : free).sort((x, y) => score(x) - score(y) || (x.id < y.id ? -1 : 1))[0];
+  if (!pick) return null;
+  const servings = slot.type === "snack" ? 1 : Math.max(MIN_SERV, Math.min(MAX_SERV, roundStep(slot.calories / pick.calories)));
+  day.slots[slotIndex] = { type: slot.type, source: "catalogue", meal_id: pick.id, name_ar: pick.name_ar, name_en: pick.name_en, servings, calories: Math.round(pick.calories * servings), protein_g: Math.round(pick.protein_g * servings) };
+  rebalanceDay(day.slots, clampCalories(opts.calorieTarget));
+  day.total_kcal = day.slots.reduce((n, x) => n + x.calories, 0);
+  return pick.id;
+}

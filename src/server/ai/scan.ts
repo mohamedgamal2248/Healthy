@@ -3,7 +3,7 @@ import { callModel, extractJson, AiNotConfigured, timeLeftMs } from "./provider"
 import { outputIsSafe, normalizeText, haramHit, MAX_SINGLE_MEAL_KCAL } from "./safety";
 import { FOOD_REF_PROMPT, matchFoodRef } from "@/config/egypt-foods";
 import { AiRefused, AiUnusable } from "./recipe";
-import { langInstruction, type Lang } from "./lang";
+import { langInstruction, pickText, type Lang } from "./lang";
 
 const range = z.object({ low: z.number().min(0).max(5000), mid: z.number().min(0).max(5000), high: z.number().min(0).max(5000) });
 
@@ -39,10 +39,13 @@ export type Scan = z.infer<typeof ScanSchema>;
 export const HARAM_AR_MSG = "الطبق ده فيه لحم خنزير أو كحول، وHealthy مابيحلّلش الأكل ده. تم استرجاع الكريدت.";
 export const HARAM_EN_MSG = "This plate contains pork or alcohol, which Healthy doesn't analyse. Your credit was refunded.";
 
+export const HARAM_ZH_MSG = "这份餐食含有 Healthy 不分析的食材。点数已退还。";
+export const NOT_FOOD_ZH = "照片里没有看到清晰的食物或饮品。请在光线充足处从上方拍摄后重试；本次未消耗次数。";
+
 /** A single plate above the cap is shown as it is (it is a real plate) but with a plain note, so nobody logs it as one normal meal. */
 export function flagLarge(s: Scan, lang: Lang): Scan {
   if (s.totals.calories.mid <= MAX_SINGLE_MEAL_KCAL || s.notes.length >= 5) return s;
-  const note = lang === "en" ? "This is a lot for one meal (over 900 kcal). It may be meant for sharing: use the portion buttons before adding it." : "ده كتير على وجبة واحدة (أكتر من ٩٠٠ سعرة). ممكن يكون لأكتر من شخص: استخدم أزرار الحصة قبل الإضافة.";
+  const note = pickText(lang, "ده كتير على وجبة واحدة (أكتر من ٩٠٠ سعرة). ممكن يكون لأكتر من شخص: استخدم أزرار الحصة قبل الإضافة.", "This is a lot for one meal (over 900 kcal). It may be meant for sharing: use the portion buttons before adding it.", "这一餐的热量较高（超过900千卡），可能是多人份：添加前请用份量按钮调整。");
   return { ...s, notes: [...s.notes, note] };
 }
 
@@ -137,7 +140,7 @@ export function calibrateScan(s: Scan, lang: Lang = "ar"): Scan {
   const f = Math.max(0.6, Math.min(1.6, after / before));
   if (Math.abs(f - 1) < 0.03) return s;
   const sc = (r: { low: number; mid: number; high: number }) => ({ low: Math.round(r.low * f), mid: Math.round(r.mid * f), high: Math.round(r.high * f) });
-  const note = lang === "en" ? "Some values were adjusted to a reference table of Egyptian foods." : "تم ضبط بعض القيم على جدول مرجعي للأكل المصري.";
+  const note = pickText(lang, "تم ضبط بعض القيم على جدول مرجعي للأكل المصري.", "Some values were adjusted to a reference table of Egyptian foods.", "部分数值已按食物参考表校正。");
   return {
     ...s,
     ingredients,
@@ -202,12 +205,12 @@ export async function analyzeMealPhoto(image: string, note: string, profile: { g
     try {
       const text = await callModel({ system, messages: [{ role: "user", content: userText, images: [image] }], maxTokens: 2200 });
       const raw = extractJson(text) as { is_food?: unknown; refusal_reason?: unknown };
-      if (raw && raw.is_food === false) throw new AiRefused(lang === "en" ? NOT_FOOD_EN : NOT_FOOD_AR, "not_food");
+      if (raw && raw.is_food === false) throw new AiRefused(pickText(lang, NOT_FOOD_AR, NOT_FOOD_EN, NOT_FOOD_ZH), "not_food");
       const parsed = ScanSchema.safeParse(raw);
       if (!parsed.success) throw new AiUnusable("schema");
       const s = parsed.data;
-      if (!s.is_food) throw new AiRefused(lang === "en" ? NOT_FOOD_EN : NOT_FOOD_AR, "not_food");
-      if (haramHit(JSON.stringify(s))) throw new AiRefused(lang === "en" ? HARAM_EN_MSG : HARAM_AR_MSG);
+      if (!s.is_food) throw new AiRefused(pickText(lang, NOT_FOOD_AR, NOT_FOOD_EN, NOT_FOOD_ZH), "not_food");
+      if (haramHit(JSON.stringify(s))) throw new AiRefused(pickText(lang, HARAM_AR_MSG, HARAM_EN_MSG, HARAM_ZH_MSG));
       if (!outputIsSafe(JSON.stringify(s))) throw new AiUnusable("unsafe_content");
       const cal = calibrateScan(s, lang);
       const use = !scanInconsistency(cal) ? cal : s;

@@ -3,7 +3,8 @@ import { ok, route } from "@/server/http";
 import { requireCron } from "@/server/cron-auth";
 import { dropSubscription, pushConfigured, sendPush, type Sub } from "@/server/push";
 import { NOTIFY_BATCH, sendPiNotifications, type PiNotification } from "@/server/pi-notify";
-import { expiryText, LIFECYCLE_DAYS, lifecycleText, seedOf, smartReminderText } from "@/lib/reminder";
+import { comebackText, expiryText, inLang, LIFECYCLE_DAYS, lifecycleText, seedOf, smartReminderText } from "@/lib/reminder";
+import { notifyLang } from "@/lib/lang";
 import { runEngagement } from "@/server/engagement";
 import { processDueBroadcasts } from "@/server/broadcast";
 import { daySnapshots } from "@/server/reminder-context";
@@ -43,14 +44,14 @@ async function deliver(items: Claimed[], out: Out, kind: "reminder" | "expiry") 
 
 /**
  * Hourly job (database scheduler; Vercel Cron is the daily fallback). Each person is reminded at THEIR chosen local hour,
- * once per local day, and only if they have not done a challenge yet. Claiming happens in SQL, so overlapping runs never double-send.
+ * once per local day, only if they have not done a challenge yet, and less and less often once they stop visiting (see hl_reminder_due). Claiming happens in SQL, so overlapping runs never double-send.
  */
 export const GET = route(async (req) => {
   requireCron(req);
   const out: Out = { due: 0, pi: { requested: 0, delivered: 0, errors: 0 }, push: { devices: 0, sent: 0, removed: 0, failed: 0 }, expiry: 0 };
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const rows = must(await db().rpc("hl_claim_reminders", { p_limit: BATCH })) as { username: string; pi_uid: string | null; language: string | null; current_streak: number; last_completed_date: string | null; local_date: string; notify_pi: boolean }[];
+    const rows = must(await db().rpc("hl_claim_reminders", { p_limit: BATCH })) as { username: string; pi_uid: string | null; language: string | null; current_streak: number; last_completed_date: string | null; local_date: string; notify_pi: boolean; timezone: string | null; language_set_at: string | null; idle: number }[];
     if (!rows.length) break;
     out.due += rows.length;
     // The text is built from each person's real day (calories and protein left, or "log your first meal"). If that lookup
@@ -66,11 +67,15 @@ export const GET = route(async (req) => {
     const ate = new Set(((foodEver ? must(foodEver) : []) as { username: string }[]).map((x) => x.username));
     await deliver(rows.map((r) => {
       const alive = !!r.last_completed_date && r.last_completed_date >= addDays(r.local_date, -1); // a stale streak number would mislead
+      const lang = notifyLang(r);
+      const seed = seedOf(`${r.username}:${r.local_date}`);
+      const to = { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi };
       const since = born.has(r.username) ? dayDiff(r.local_date, born.get(r.username)!) : -1;
-      const life = (LIFECYCLE_DAYS as readonly number[]).includes(since) ? lifecycleText({ day: since, streak: alive ? r.current_streak : 0, hasFood: ate.has(r.username), lang: r.language === "ar" ? "ar" : "en" }) : null;
-      if (life) return { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi, ...life };
-      const t = smartReminderText({ streak: alive ? r.current_streak : 0, lang: r.language === "ar" ? "ar" : "en", day: days.get(r.username) ?? null, seed: seedOf(`${r.username}:${r.local_date}`) });
-      return { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi, ...t };
+      const life = (LIFECYCLE_DAYS as readonly number[]).includes(since) ? lifecycleText({ day: since, streak: alive ? r.current_streak : 0, hasFood: ate.has(r.username), lang }) : null;
+      if (life) return { ...to, ...inLang(lang, life) };
+      if (r.idle >= 7) return { ...to, ...inLang(lang, comebackText({ lang, seed })) }; // the weekly note for someone who is away
+      const t = smartReminderText({ streak: alive ? r.current_streak : 0, lang, day: days.get(r.username) ?? null, seed });
+      return { ...to, ...inLang(lang, t) };
     }), out, "reminder");
     if (rows.length < BATCH) break;
   }
@@ -81,7 +86,7 @@ export const GET = route(async (req) => {
     out.expiry += rows.length;
     await deliver(rows.map((r) => {
       const daysLeft = Math.ceil((Date.parse(r.expires_at) - Date.now()) / 86400_000);
-      return { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi, ...expiryText({ daysLeft, lang: r.language === "ar" ? "ar" : "en" }) };
+      return { username: r.username, pi_uid: r.pi_uid, language: r.language, notify_pi: r.notify_pi, ...inLang(notifyLang(r), expiryText({ daysLeft, lang: notifyLang(r) })) };
     }), out, "expiry");
     if (rows.length < BATCH) break;
   }

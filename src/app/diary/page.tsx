@@ -34,7 +34,7 @@ function AddSheet({ open, initialTab, recent, plan, entries, onClose, onAdded }:
     setBusy(key);
     try { onAdded(await api<Day>("/food", { body })); toast(tr("تمت الإضافة", "Added"), "ok"); if (!keepOpen) onClose(); } catch (e) { toast(errMsg(e), "err"); } finally { setBusy(null); }
   };
-  const slotName = (s: PlanSlot) => (lang === "ar" ? s.name_ar : s.name_en) || s.name_en || s.name_ar || "";
+  const slotName = (s: PlanSlot) => tr(s.name_ar ?? "", s.name_en ?? "") || s.name_en || s.name_ar || "";
   const typeLabel: Record<string, string> = { breakfast: tr("فطار", "Breakfast"), lunch: tr("غدا", "Lunch"), dinner: tr("عشا", "Dinner"), snack: tr("سناك", "Snack") };
   const logged = new Set(entries.filter((e) => e.source === "meal" && e.source_id).map((e) => e.source_id as string));
   const kcalN = Number(kcal);
@@ -44,7 +44,7 @@ function AddSheet({ open, initialTab, recent, plan, entries, onClose, onAdded }:
       <div className="space-y-4">
         <div className={`grid gap-2 rounded-2xl bg-brand-50 p-1.5 ${plan.length ? "grid-cols-4" : "grid-cols-3"}`}>
           {([...(plan.length ? [["plan", tr("خطة اليوم", "Today's plan")]] : []), ["meals", tr("القائمة", "Catalogue")], ["recent", tr("كرر", "Repeat")], ["manual", tr("يدويًا", "Manual")]] as [Tab, string][]).map(([k, l]) => (
-            <button key={k} className={`min-h-11 rounded-xl text-sm font-extrabold ${tab === k ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft"}`} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
+            <button key={k} className={`min-h-11 rounded-xl text-sm font-extrabold ${tab === k ? "bg-card text-brand-800 shadow-sm" : "text-ink-soft"}`} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
         {tab === "plan" ? (
@@ -72,7 +72,7 @@ function AddSheet({ open, initialTab, recent, plan, entries, onClose, onAdded }:
               {(data?.meals ?? []).slice(0, 30).map((m) => (
                 <li key={m.id}>
                   <button className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line p-3 text-start hover:bg-brand-50" disabled={busy !== null} onClick={() => add(m.id, { source: "meal", mealId: m.id })}>
-                    <span className="min-w-0 flex-1 truncate font-extrabold">{lang === "ar" ? m.name_ar : m.name_en}</span>
+                    <span className="min-w-0 flex-1 truncate font-extrabold">{tr(m.name_ar, m.name_en)}</span>
                     <span className="text-sm font-bold tabular-nums text-ink-soft">{m.calories} {tr("سعرة", "kcal")}</span>
                     {busy === m.id ? <Spinner size={18} /> : <Icon name="plus" size={18} className="text-brand-600" />}
                   </button>
@@ -161,7 +161,7 @@ function Inner() {
                   <>
                     <FoodTile source={e.source} size={44} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-extrabold">{(lang === "ar" ? e.name_ar : e.name_en) ?? e.name}{e.auto && <span className="ms-2 rounded-full bg-brand-50 px-2 py-0.5 align-middle text-[11px] font-bold text-brand-700">{tr("من خطتك", "From your plan")}</span>}</p>
+                      <p className="truncate font-extrabold">{tr(e.name_ar ?? e.name, e.name_en ?? e.name)}{e.auto && <span className="ms-2 rounded-full bg-brand-50 px-2 py-0.5 align-middle text-[.6875rem] font-bold text-brand-700">{tr("من خطتك", "From your plan")}</span>}</p>
                       <p className="text-xs font-bold text-ink-soft tabular-nums">{e.calories} {tr("سعرة", "kcal")} · {tr("ب", "P")} {Math.round(e.protein_g)} · {tr("ك", "C")} {Math.round(e.carbs_g)} · {tr("د", "F")} {Math.round(e.fat_g)}{e.estimated ? ` · ${tr("تقديري", "est.")}` : ""}</p>
                     </div>
                   </>

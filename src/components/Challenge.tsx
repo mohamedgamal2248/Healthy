@@ -20,7 +20,7 @@ export function ChallengeCard({ c, onDone, onSwap, canSwap, busy }: { c: Challen
         <Icon name={TYPE_ICON[c.type] ?? "star"} size={24} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className={`font-extrabold leading-snug ${done ? "text-brand-800" : ""}`}>{lang === "ar" ? c.title_ar : c.title_en}</p>
+        <p className={`font-extrabold leading-snug ${done ? "text-brand-800" : ""}`}>{tr(c.title_ar, c.title_en)}</p>
         {done && <p className="text-xs font-bold text-brand-700">{tr("أحسنت! تم الإنجاز", "Done, well done!")}</p>}
       </div>
       {!done && canSwap && onSwap && c.type !== "custom" && (
@@ -33,7 +33,7 @@ export function ChallengeCard({ c, onDone, onSwap, canSwap, busy }: { c: Challen
         disabled={done || busy}
         aria-label={done ? tr("منجز", "Completed") : tr("تم", "Mark done")}
         aria-pressed={done}
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${done ? "pop border-brand-600 bg-brand-600 text-white" : "border-brand-300 bg-white text-brand-600 hover:bg-brand-50"}`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${done ? "pop border-brand-600 bg-brand-600 text-white" : "border-brand-300 bg-card text-brand-600 hover:bg-brand-50"}`}
       >
         <Icon name="check" size={26} />
       </button>
@@ -41,26 +41,23 @@ export function ChallengeCard({ c, onDone, onSwap, canSwap, busy }: { c: Challen
   );
 }
 
-export function StreakHeader({ current, longest, total, doneToday, frozen = false, freezeReady = false }: { current: number; longest: number; total: number; doneToday: number; frozen?: boolean; freezeReady?: boolean }) {
+/** One easy challenge, big and alone: the first thing a new or returning person sees. */
+export function FirstChallenge({ c, back, best, onDone, onMore }: { c: ChallengeItem; back: boolean; best: number; onDone: (id: string) => void; onMore: () => void }) {
   const { tr } = useApp();
-  const alive = doneToday > 0;
   return (
-    <section className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-5 text-white shadow-(--shadow-card)">
+    <section className="card-hero space-y-4" aria-labelledby="first-ch">
       <div className="flex items-center gap-4">
-        <span className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl ${alive ? "bg-sun-400 text-white" : "bg-white/15 text-white/80"}`}>
-          <Icon name="flame" size={34} filled={alive} />
-        </span>
-        <div>
-          <p className="text-sm font-bold text-brand-100">{tr("السلسلة الحالية", "Current streak")}</p>
-          <p className="text-4xl font-extrabold leading-none tabular-nums">{current} <span className="text-lg font-bold">{tr(current === 1 ? "يوم" : "أيام", current === 1 ? "day" : "days")}</span></p>
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15"><Icon name={TYPE_ICON[c.type] ?? "star"} size={30} /></span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-brand-100">{back ? tr("أهلًا برجوعك. ابدأ من جديد بتحدٍّ سهل", "Welcome back. Start fresh with an easy one") : tr("أول تحدٍّ لك", "Your first challenge")}</p>
+          <h2 id="first-ch" className="text-2xl font-extrabold leading-snug">{tr(c.title_ar, c.title_en)}</h2>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-white/12 p-3"><p className="text-xs font-bold text-brand-100">{tr("أطول سلسلة", "Longest streak")}</p><p className="text-xl font-extrabold tabular-nums">{longest}</p></div>
-        <div className="rounded-2xl bg-white/12 p-3"><p className="text-xs font-bold text-brand-100">{tr("إجمالي التحديات", "Total completed")}</p><p className="text-xl font-extrabold tabular-nums">{total}</p></div>
+      <button className="btn w-full !bg-white !text-brand-800" onClick={() => onDone(c.id)}><Icon name="check" size={22} />{tr("عملتها", "I did it")}</button>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-brand-100">
+        <span>{back && best > 1 ? tr(`أطول سلسلة لك: ${best} يومًا، ولسه محفوظة`, `Your best streak, ${best} days, is still saved`) : tr("ضغطة واحدة، ويومك محسوب", "One tap, and today counts")}</span>
+        <button className="min-h-10 underline underline-offset-4" onClick={onMore}>{tr("تحديات تانية", "Other challenges")}</button>
       </div>
-          {frozen && <p className="mt-3 rounded-2xl bg-white/15 px-3 py-2 text-sm font-bold">{tr("فاتك أمس، لكن سلسلتك محميّة. أنجز تحديًا اليوم لتكمل.", "You missed yesterday, but your streak is protected. Do a challenge today to keep it.")}</p>}
-      {!frozen && freezeReady && current >= 3 && <p className="mt-3 text-xs font-bold text-brand-100">{tr("حماية السلسلة جاهزة: يومٌ فائت واحد يُغفر تلقائيًا.", "Streak protection is ready: one missed day is forgiven automatically.")}</p>}
     </section>
   );
 }
@@ -73,12 +70,12 @@ export function BadgeGrid({ earned }: { earned: { badge_key: string }[] }) {
       {BADGES.map((b) => {
         const on = have.has(b.key);
         return (
-          <div key={b.key} className={`rounded-2xl border p-3 text-center ${on ? "border-sun-100 bg-sun-50" : "border-line bg-white opacity-70"}`}>
+          <div key={b.key} className={`rounded-2xl border p-3 text-center ${on ? "border-sun-100 bg-sun-50" : "border-line bg-card opacity-70"}`}>
             <span className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${on ? "bg-sun-400 text-white" : "bg-canvas text-ink-soft"}`}>
               <Icon name={on ? b.icon : "lock"} size={24} />
             </span>
-            <p className="mt-2 text-sm font-extrabold">{lang === "ar" ? b.ar : b.en}</p>
-            <p className="text-xs text-ink-soft">{lang === "ar" ? b.desc_ar : b.desc_en}</p>
+            <p className="mt-2 text-sm font-extrabold">{tr(b.ar, b.en)}</p>
+            <p className="text-xs text-ink-soft">{tr(b.desc_ar, b.desc_en)}</p>
             {!on && <p className="sr-only">{tr("لم يُكتسب بعد", "Not earned yet")}</p>}
           </div>
         );

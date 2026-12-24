@@ -283,3 +283,38 @@ test("next-week offer: one per finished week from any streak path, backfill, con
   assert.equal(Number(r.continued), 1); assert.equal(Number(r.by_focus[0].continued), 1);
   assert.equal(Number(r.others_kept), 1, "bob declined but still did a challenge afterwards");
 });
+
+test("0034: reminders slow down for people who are away; payment problems and Chinese are stored", async () => {
+  const pg = await db();
+  await pg.exec("alter table hl_profiles add column if not exists last_seen_at timestamptz; alter table hl_profiles add column if not exists reminder_set_at timestamptz;");
+  const sql = readFileSync("supabase/migrations/0034_payments_language_reminders.sql", "utf8").replace(/revoke all on [\s\S]*?;/g, "").replace(/grant (execute|select)[\s\S]*?;/g, "");
+  await pg.exec(sql);
+  await pg.exec(sql); // safe to run twice
+  const due = async (idle: number, chose: boolean) => (await pg.query<{ d: boolean }>("select hl_reminder_due($1,$2) d", [idle, chose])).rows[0].d;
+  const days = async (chose: boolean) => { const out: number[] = []; for (let i = 0; i <= 40; i++) if (await due(i, chose)) out.push(i); return out; };
+  assert.deepEqual(await days(false), [0, 1, 2, 3, 7, 14, 21, 28]);
+  assert.deepEqual(await days(true), [...Array.from({ length: 15 }, (_, i) => i), 21, 28]);
+  // three people at their reminder hour: active, away 5 days, away 14 days
+  await pg.exec("insert into hl_profiles (username) values ('carol')");
+  await pg.exec("update hl_profiles set timezone = 'UTC', reminder_hour = extract(hour from now() at time zone 'UTC')::int, last_reminded_on = null");
+  await pg.exec("update hl_profiles set last_seen_at = now() where username='alice'; update hl_profiles set last_seen_at = now() - interval '5 days' where username='bob'; update hl_profiles set last_seen_at = now() - interval '14 days' where username='carol'");
+  const got = (await pg.query<{ username: string; idle: number }>("select username, idle from hl_claim_reminders(10) order by username")).rows;
+  assert.deepEqual(got, [{ username: "alice", idle: 0 }, { username: "carol", idle: 14 }]);
+  assert.equal((await pg.query("select * from hl_claim_reminders(10)")).rows.length, 0, "once per local day");
+  await pg.exec("update hl_profiles set language = 'zh' where username='alice'");
+  await assert.rejects(pg.exec("update hl_profiles set language = 'fr' where username='alice'"));
+  await pg.exec("insert into hl_payment_events (username, stage, message) values ('alice','sdk','boom')");
+  await assert.rejects(pg.exec("insert into hl_payment_events (username, stage) values ('nobody','sdk')"));
+});
+
+test("weekly Plus then 30 days: the month is added after the days already paid", async () => {
+  const pg = await db();
+  await pg.exec(readFileSync("supabase/migrations/0031_plus_trial.sql", "utf8").replace(/revoke all on [\s\S]*?;/g, ""));
+  const buy = async (item: string, credits: number, days: number) => { const id = (await pg.query<{ id: string }>("insert into hl_purchases (username,kind,item_key,amount_pi) values ('alice','plan',$1,3) returning id", [item])).rows[0].id; await pg.query("select hl_complete_purchase($1,$2,$3,$4)", [id, `tx-${item}`, credits, days]); };
+  await buy("plan_weekly", 15, 7);
+  const left = async () => (await pg.query<{ d: number; k: string }>("select round(extract(epoch from (expires_at-now()))/86400)::int d, plan_key k from hl_subscriptions where username='alice'")).rows[0];
+  assert.deepEqual(await left(), { d: 7, k: "plan_weekly" });
+  await buy("plan_monthly", 60, 30);
+  assert.deepEqual(await left(), { d: 37, k: "plan_monthly" });
+  assert.equal((await bal(pg, "alice")).plan, 75);
+});

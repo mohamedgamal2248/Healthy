@@ -26,7 +26,7 @@ export function NextWeekCard({ offer, onAnswered }: { offer: WeekOffer; onAnswer
   return (
     <>
       {offer.state === "offer" ? (
-        <section className="fade-up card space-y-3 !border-sun-400 bg-gradient-to-br from-sun-50 via-white to-brand-50" aria-label={tr("خطة أسبوعك القادم", "Your next-week plan")}>
+        <section className="fade-up card space-y-3 !border-sun-400 bg-gradient-to-br from-sun-50 via-card to-brand-50" aria-label={tr("خطة أسبوعك القادم", "Your next-week plan")}>
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sun-500 text-white"><Icon name="trophy" size={26} /></span>
             <div className="min-w-0"><p className="text-xs font-extrabold text-sun-600">{tr(`سلسلتك: ${arDigits(arDays(offer.streak))}`, `${offer.streak} days in a row`)}</p><h2 className="h2">{tr("أكملت أسبوعك! نكمّل؟", "Week complete! Keep going?")}</h2></div>
@@ -65,7 +65,7 @@ function NextWeekSheet({ completedOn, onClose, onAnswered }: { completedOn: stri
       else { toast(tr("تمام. تحدياتك اليومية مستمرة كالمعتاد", "OK. Your daily challenges continue as usual"), "ok"); onClose(); }
     } catch (e) { toast(errMsg(e), "err"); } finally { setBusy(null); }
   };
-  const day = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const day = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString(tr("ar-EG", "en-GB"), { weekday: "short", day: "numeric", timeZone: "UTC" });
   const n = (x: number) => (lang === "ar" ? x.toLocaleString("ar-EG") : String(x));
   const plus = !!me?.balances?.planActive;
 
@@ -89,14 +89,14 @@ function NextWeekSheet({ completedOn, onClose, onAnswered }: { completedOn: stri
           <div>
             <span className="label">{tr("على ماذا تركّز الأسبوع القادم؟", "What should next week focus on?")}</span>
             <div role="radiogroup" aria-label={tr("التركيز", "Focus")} className="grid grid-cols-3 gap-2">{FOCUSES.map((f) => (
-              <button key={f} type="button" role="radio" aria-checked={focus === f} onClick={() => setFocus(f)} className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 text-sm font-extrabold leading-tight transition active:scale-95 ${focus === f ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-white text-ink-soft"}`}><Icon name={FOCUS_LABEL[f].icon} size={22} />{tr(FOCUS_LABEL[f].ar, FOCUS_LABEL[f].en)}</button>
+              <button key={f} type="button" role="radio" aria-checked={focus === f} onClick={() => setFocus(f)} className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 text-sm font-extrabold leading-tight transition active:scale-95 ${focus === f ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-card text-ink-soft"}`}><Icon name={FOCUS_LABEL[f].icon} size={22} />{tr(FOCUS_LABEL[f].ar, FOCUS_LABEL[f].en)}</button>
             ))}</div>
           </div>
           {focus && (
             <div className="fade-up" key={focus}>
               <span className="label">{tr("تحدي التركيز كل يوم", "Your focus challenge each day")}</span>
               <ol className="divide-y divide-line rounded-2xl border border-line">{d.plans[focus].map((x) => (
-                <li key={x.date} className="flex items-center gap-3 px-3 py-2 text-sm"><span className="w-24 shrink-0 font-bold text-ink-soft">{day(x.date)}</span><span className="font-extrabold leading-snug">{lang === "ar" ? x.title_ar : x.title_en}</span></li>
+                <li key={x.date} className="flex items-center gap-3 px-3 py-2 text-sm"><span className="w-24 shrink-0 font-bold text-ink-soft">{day(x.date)}</span><span className="font-extrabold leading-snug">{tr(x.title_ar, x.title_en)}</span></li>
               ))}</ol>
               <p className="muted mt-2">{tr("ومعه تحديان متنوعان كل يوم كالمعتاد.", "Plus two mixed challenges a day, as usual.")}</p>
             </div>

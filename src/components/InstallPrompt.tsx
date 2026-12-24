@@ -38,7 +38,7 @@ export function InstallPrompt() {
   const later = () => { rememberDismiss(); setGone(true); };
 
   return (
-    <div className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-md rounded-3xl border border-brand-200 bg-white p-4 shadow-xl lg:bottom-6" role="dialog" aria-label={tr("تثبيت التطبيق", "Install the app")}>
+    <div className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-md rounded-3xl border border-brand-200 bg-card p-4 shadow-xl lg:bottom-6" role="dialog" aria-label={tr("تثبيت التطبيق", "Install the app")}>
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><Icon name="plus" size={22} /></span>
         <div className="min-w-0 flex-1">

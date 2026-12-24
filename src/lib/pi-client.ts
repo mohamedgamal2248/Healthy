@@ -1,6 +1,7 @@
 "use client";
 // Pi SDK wrappers (client). All trust decisions happen on the server.
 import { api } from "./api";
+import type { ItemKey } from "@/config/pricing";
 
 type PiPaymentDTO = { identifier: string; transaction?: { txid: string } | null };
 type PiCallbacks = {
@@ -34,10 +35,11 @@ function init() {
 }
 
 /** A payment left open by an earlier session: finish it on the server (which re-verifies everything). */
-let pendingRecovery: Promise<void> = Promise.resolve();
+type Recovered = { result: "completed" | "cancelled"; item?: string } | undefined;
+let pendingRecovery: Promise<Recovered> = Promise.resolve(undefined);
 function recoverIncomplete(p: PiPaymentDTO) {
   // Server decides: complete it if the transaction exists, otherwise cancel the stuck payment.
-  pendingRecovery = api("/payments/incomplete", { body: { paymentId: p.identifier } }).then(() => undefined, () => undefined);
+  pendingRecovery = api("/payments/incomplete", { body: { paymentId: p.identifier } }).then((r) => r as Recovered, () => undefined);
 }
 
 /**
@@ -60,20 +62,36 @@ export async function piSignIn(): Promise<string> {
 }
 
 export type PayResult = { ok: true } | { ok: false; reason: "cancelled" | "error"; ar?: string; en?: string };
+/** Where the payment is: getting ready, waiting for the person in the Pi wallet, or being confirmed by our server. */
+export type PayStep = "prepare" | "wallet" | "confirm";
+type ProblemStage = "auth" | "create" | "sdk" | "approve" | "complete" | "cancelled" | "no_answer";
+
+const words = (e: unknown) => (e instanceof Error ? e.message : typeof e === "string" ? e : (() => { try { return JSON.stringify(e) ?? ""; } catch { return ""; } })()).slice(0, 200);
+/** Tell the server where a payment stopped and why, so the failing step can be fixed. Never blocks or changes the payment. */
+export function reportPayProblem(stage: ProblemStage, item: ItemKey, purchaseId?: string, error?: unknown) {
+  api("/payments/event", { body: { stage, item, ...(purchaseId ? { purchaseId } : {}), message: words(error) } }).catch(() => {});
+}
 
 /** Standard U2A flow: create payment -> server approve -> user signs -> server complete (verified). */
-export async function payWithPi(item: "plan_monthly" | "pack_small" | "pack_large"): Promise<PayResult> {
+export async function payWithPi(item: ItemKey, onStep: (s: PayStep, purchaseId?: string) => void = () => {}): Promise<PayResult> {
   if (!canUsePiSdk()) return { ok: false, reason: "error", ar: "افتح التطبيق من Pi Browser لإتمام الدفع.", en: "Open the app in Pi Browser to pay." };
   init();
+  onStep("prepare");
   // A saved app session does not mean the Pi SDK is authenticated in this page load. Without the "payments"
   // scope (or with an unfinished earlier payment) createPayment fails, so authenticate first and settle leftovers.
   try {
+    pendingRecovery = Promise.resolve(undefined);
     await authenticate();
-    await pendingRecovery;
+    const old = await pendingRecovery;
+    if (old?.result === "completed" && old.item === item) return { ok: true }; // the earlier try had in fact gone through: never charge twice
   } catch (e) {
-    return { ok: false, reason: "error", ar: "تعذّر تفعيل صلاحية الدفع من Pi. أعد المحاولة.", en: `Could not enable Pi payments (${e instanceof Error ? e.message.slice(0, 60) : "auth"}). Please retry.` };
+    reportPayProblem("auth", item, undefined, e);
+    return { ok: false, reason: "error", ar: "تعذّر تفعيل صلاحية الدفع من Pi. أعد المحاولة.", en: "Could not turn on Pi payments. Please try again." };
   }
-  const purchase = await api<{ purchaseId: string; amount: number; memo: string; metadata: Record<string, unknown> }>("/purchases", { body: { item } });
+  let purchase: { purchaseId: string; amount: number; memo: string; metadata: Record<string, unknown> };
+  try { purchase = await api("/purchases", { body: { item } }); }
+  catch (e) { reportPayProblem("create", item, undefined, e); throw e; }
+  const id = purchase.purchaseId;
   return new Promise<PayResult>((resolve) => {
     let settled = false;
     const done = (r: PayResult) => {
@@ -82,32 +100,35 @@ export async function payWithPi(item: "plan_monthly" | "pack_small" | "pack_larg
         resolve(r);
       }
     };
+    const failed = (stage: ProblemStage) => (e: { ar?: string; en?: string }) => { reportPayProblem(stage, item, id, e); done({ ok: false, reason: "error", ar: e.ar, en: e.en }); };
     try {
-    window.Pi!.createPayment(
-      { amount: purchase.amount, memo: purchase.memo, metadata: purchase.metadata },
-      {
-        onReadyForServerApproval: (paymentId) => {
-          api("/payments/approve", { body: { paymentId } }).catch((e) => done({ ok: false, reason: "error", ar: e.ar, en: e.en }));
+      window.Pi!.createPayment(
+        { amount: purchase.amount, memo: purchase.memo, metadata: purchase.metadata },
+        {
+          onReadyForServerApproval: (paymentId) => {
+            onStep("wallet", id);
+            api("/payments/approve", { body: { paymentId } }).catch(failed("approve"));
+          },
+          onReadyForServerCompletion: (paymentId, txid) => {
+            onStep("confirm", id);
+            api("/payments/complete", { body: { paymentId, txid } }).then(() => done({ ok: true })).catch(failed("complete"));
+          },
+          onCancel: () => {
+            reportPayProblem("cancelled", item, id);
+            api("/payments/cancel", { body: { purchaseId: id, reason: "cancelled" } }).catch(() => {});
+            done({ ok: false, reason: "cancelled" });
+          },
+          onError: (error) => {
+            reportPayProblem("sdk", item, id, error);
+            api("/payments/cancel", { body: { purchaseId: id, reason: "error" } }).catch(() => {});
+            done({ ok: false, reason: "error", ar: "تعذّر إتمام الدفع. لو خُصمت Pi من محفظتك فعلًا، سيُضاف رصيدك تلقائيًا عند فتح صفحة «الكريدت والباقات» مرة أخرى.", en: "Payment could not be completed. If Pi was actually taken from your wallet, your balance is added automatically next time you open Credits & plans." });
+          },
         },
-        onReadyForServerCompletion: (paymentId, txid) => {
-          api("/payments/complete", { body: { paymentId, txid } })
-            .then(() => done({ ok: true }))
-            .catch((e) => done({ ok: false, reason: "error", ar: e.ar, en: e.en }));
-        },
-        onCancel: () => {
-          api("/payments/cancel", { body: { purchaseId: purchase.purchaseId, reason: "cancelled" } }).catch(() => {});
-          done({ ok: false, reason: "cancelled" });
-        },
-        onError: (error) => {
-          api("/payments/cancel", { body: { purchaseId: purchase.purchaseId, reason: "error" } }).catch(() => {});
-          const m = (error?.message ?? "").slice(0, 80);
-          done({ ok: false, reason: "error", ar: `تعذّر إتمام الدفع${m ? ` (${m})` : ""}. لو خُصمت Pi من محفظتك فعلًا، سيُضاف رصيدك تلقائيًا عند فتح صفحة «الكريدت والباقات» مرة أخرى.`, en: `Payment could not be completed${m ? ` (${m})` : ""}. If Pi was actually taken from your wallet, your balance is added automatically next time you open Credits & plans.` });
-        },
-      },
-    );
+      );
     } catch (e) {
-      api("/payments/cancel", { body: { purchaseId: purchase.purchaseId, reason: "error" } }).catch(() => {});
-      done({ ok: false, reason: "error", ar: "تعذّر بدء الدفع من Pi. أعد المحاولة.", en: `Could not start the Pi payment (${e instanceof Error ? e.message.slice(0, 60) : "error"}).` });
+      reportPayProblem("sdk", item, id, e);
+      api("/payments/cancel", { body: { purchaseId: id, reason: "error" } }).catch(() => {});
+      done({ ok: false, reason: "error", ar: "تعذّر بدء الدفع من Pi. أعد المحاولة.", en: "Could not start the Pi payment. Please try again." });
     }
   });
 }

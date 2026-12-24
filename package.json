@@ -10,7 +10,8 @@
     "seed": "tsx scripts/seed.ts",
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test -c e2e --trace off",
-    "validate:meals": "tsx scripts/validate-meals.ts"
+    "validate:meals": "tsx scripts/validate-meals.ts",
+    "i18n:check": "tsx scripts/i18n-texts.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -21,9 +21,9 @@ const Loading = () => <div className="card flex items-center gap-2 py-6"><Spinne
 /** Switch row used by the control panel and the experiments. */
 function Switch({ on, onChange, label, hint, danger }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string; danger?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 text-start">
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-card px-3.5 py-3 text-start">
       <span className="min-w-0"><span className="block font-extrabold">{label}</span>{hint && <span className="block text-xs font-semibold text-ink-soft">{hint}</span>}</span>
-      <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? (danger ? "bg-rose-600" : "bg-brand-600") : "bg-line"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-[1.375rem]" : "start-0.5"}`} /></span>
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? (danger ? "bg-rose-600" : "bg-brand-600") : "bg-line"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-card shadow transition-all ${on ? "start-[1.375rem]" : "start-0.5"}`} /></span>
     </button>
   );
 }
@@ -406,5 +406,24 @@ export function UserDetailSheet({ username, onClose, country }: { username: stri
         </div>
       )}
     </Sheet>
+  );
+}
+
+// ============================================================ payments that stopped
+const STAGE: Record<string, [string, string]> = { auth: ["تسجيل صلاحية الدفع", "Payment permission"], create: ["إنشاء الطلب", "Creating the order"], sdk: ["خطأ من Pi SDK", "Pi SDK error"], approve: ["موافقة السيرفر", "Server approval"], complete: ["التأكيد النهائي", "Final confirmation"], cancelled: ["ألغاها المستخدم", "Cancelled by the person"], no_answer: ["المحفظة لم ترد", "No answer from the wallet"] };
+export function PaymentProblems() {
+  const { tr, toast, errMsg } = useApp();
+  const [d, setD] = useState<{ attempts: number; people: number; status: Record<string, number>; reasons: { stage: string; message: string; n: number; last: string; platforms: string[] }[] } | null>(null);
+  useEffect(() => { api<NonNullable<typeof d>>("/admin/payments").then(setD).catch((x) => toast(errMsg(x), "err")); }, [toast, errMsg]);
+  if (!d) return <Loading />;
+  return (
+    <section className="card space-y-3">
+      <div><h2 className="h2">{tr("محاولات الدفع (30 يومًا)", "Payment attempts (30 days)")}</h2><p className="muted">{tr(`${d.attempts} محاولة من ${d.people} شخص، اكتمل منها ${d.status.completed ?? 0}`, `${d.attempts} attempts by ${d.people} people, ${d.status.completed ?? 0} completed`)}</p></div>
+      {d.reasons.length === 0 ? <p className="muted">{tr("لا توجد أسباب مسجّلة بعد.", "No reasons recorded yet.")}</p> : (
+        <ul className="divide-y divide-line">{d.reasons.map((r) => (
+          <li key={`${r.stage}${r.message}`} className="flex items-start gap-3 py-2.5"><span className="w-9 shrink-0 text-lg font-extrabold tabular-nums">{r.n}</span><span className="min-w-0 flex-1"><span className="block font-extrabold">{tr(...(STAGE[r.stage] ?? [r.stage, r.stage]))}</span>{r.message && <span className="block break-words text-sm" dir="ltr">{r.message}</span>}<span className="muted block" dir="ltr">{r.platforms.join(" · ")} · {r.last.slice(0, 10)}</span></span></li>
+        ))}</ul>
+      )}
+    </section>
   );
 }

@@ -1,6 +1,8 @@
 import { arCount, arDays } from "./arabic";
+import type { Lang } from "./lang";
+import { zhNotify } from "@/i18n/zh-notify";
 /** Daily reminder rules (pure, unit-tested). */
-export type ReminderInput = { lastCompletedDate: string | null; today: string; streak: number; lang: "ar" | "en" };
+export type ReminderInput = { lastCompletedDate: string | null; today: string; streak: number; lang: Lang };
 
 /** Remind only people who have not completed a challenge today (their own local date). */
 export const needsReminder = (lastCompletedDate: string | null, today: string) => lastCompletedDate !== today;
@@ -69,7 +71,7 @@ const nf = (n: number, ar: boolean) => (ar ? n.toLocaleString("ar-EG") : String(
  * The reminder built from the person's real day: what is left of their calories and protein, or a nudge to log
  * their first meal. Never shames: going over the target, or nothing to say, falls back to the plain challenge text.
  */
-export function smartReminderText(i: { streak: number; lang: "ar" | "en"; day: DaySnapshot | null; seed?: number }): { title: string; body: string } {
+export function smartReminderText(i: { streak: number; lang: Lang; day: DaySnapshot | null; seed?: number }): { title: string; body: string } {
   const base = reminderText({ streak: i.streak, lang: i.lang, seed: i.seed });
   const d = i.day;
   if (!d || !d.target) return base;
@@ -108,46 +110,46 @@ export function smartReminderText(i: { streak: number; lang: "ar" | "en"; day: D
 }
 
 /** Notice for a monthly plan that ends soon. */
-export function expiryText({ daysLeft, lang }: { daysLeft: number; lang: "ar" | "en" }): { title: string; body: string } {
+export function expiryText({ daysLeft, lang }: { daysLeft: number; lang: Lang }): { title: string; body: string } {
   const d = Math.max(0, daysLeft);
   if (lang === "ar") return { title: d <= 1 ? "خطتك تنتهي غدًا" : `خطتك تنتهي بعد ${arDays(d, true)}`, body: "جدّد من صفحة الباقات للحفاظ على طلبات Healthy AI ونظامك الأسبوعي." };
   return { title: d <= 1 ? "Your plan ends tomorrow" : `Your plan ends in ${d} days`, body: "Renew from the Pricing page to keep your Healthy AI requests and weekly plan." };
 }
 
 /** Celebration when a streak reaches a milestone. `record` = it is also the person's longest streak so far. */
-export function streakMilestoneText({ days, record, lang }: { days: number; record: boolean; lang: "ar" | "en" }): { title: string; body: string } {
+export function streakMilestoneText({ days, record, lang }: { days: number; record: boolean; lang: Lang }): { title: string; body: string } {
   if (lang === "ar") return { title: `${days <= 10 ? `${days} أيام متتالية` : `${days} يومًا متتاليًا`}`, body: record ? "رقم قياسي جديد لك، أحسنت وواصل" : "إنجاز رائع، أحسنت وواصل" };
   return { title: `${days} days in a row`, body: record ? "A new personal record. Well done, keep going." : "Great work. Well done, keep going." };
 }
 
 /** Celebration when the weekly group challenge is finished (7 check-ins). */
-export function groupFinishText({ lang }: { lang: "ar" | "en" }): { title: string; body: string } {
+export function groupFinishText({ lang }: { lang: Lang }): { title: string; body: string } {
   return lang === "ar"
     ? { title: "أنهيت تحدي الأسبوع", body: "٧ أيام كاملة مع المجتمع، وحصلت على شارة المنهي" }
     : { title: "You finished the weekly challenge", body: "7 full days with the community. You earned the finisher badge." };
 }
 
 /** A friend or fellow Pioneer cheered the person's day. */
-export function cheerText({ from, lang }: { from: string; lang: "ar" | "en" }): { title: string; body: string } {
+export function cheerText({ from, lang }: { from: string; lang: Lang }): { title: string; body: string } {
   return lang === "ar"
     ? { title: `${from} شجّعك`, body: "تشجيع على التزامك اليوم، كمّل بنفس الحماس" }
     : { title: `${from} cheered you on`, body: "Encouragement for your effort today. Keep it up." };
 }
 /** The duo partner finished today's challenge and the person has not yet. */
-export function duoTurnText({ partner, lang }: { partner: string; lang: "ar" | "en" }): { title: string; body: string } {
+export function duoTurnText({ partner, lang }: { partner: string; lang: Lang }): { title: string; body: string } {
   return lang === "ar"
     ? { title: `${partner} أنجز تحدي اليوم`, body: "دورك الآن، تحدٍّ واحد صغير يكمل سلسلتكما" }
     : { title: `${partner} finished today's challenge`, body: "Your turn: one small challenge keeps your shared streak going." };
 }
 /** A friendly one-tap reminder from the duo partner. */
-export function duoNudgeText({ partner, lang }: { partner: string; lang: "ar" | "en" }): { title: string; body: string } {
+export function duoNudgeText({ partner, lang }: { partner: string; lang: Lang }): { title: string; body: string } {
   return lang === "ar"
     ? { title: `${partner} ينتظرك`, body: "تذكير لطيف: أنجز تحدي اليوم وكمّلوا سلسلتكما معًا" }
     : { title: `${partner} is waiting for you`, body: "A friendly nudge: finish today's challenge and keep your shared streak." };
 }
 
 /** The duo renewed itself for another week because both friends took part. */
-export function duoRenewText({ partner, week, lang }: { partner: string; week: number; lang: "ar" | "en" }): { title: string; body: string } {
+export function duoRenewText({ partner, week, lang }: { partner: string; week: number; lang: Lang }): { title: string; body: string } {
   return lang === "ar"
     ? { title: `تحديك مع ${partner} تجدّد`, body: `بدأ أسبوعكما رقم ${week}، وسلسلتكما مستمرة. أنجز تحدي اليوم` }
     : { title: `Your challenge with ${partner} renewed`, body: `Week ${week} has started and your shared streak continues. Finish today's challenge.` };
@@ -155,7 +157,7 @@ export function duoRenewText({ partner, week, lang }: { partner: string; week: n
 
 /** New-person journey: the daily reminder is replaced on day 1, 3 and 7 after signing up by a line that fits where they are. */
 export const LIFECYCLE_DAYS = [1, 3, 7] as const;
-export function lifecycleText({ day, streak, hasFood, lang }: { day: number; streak: number; hasFood: boolean; lang: "ar" | "en" }): { title: string; body: string } | null {
+export function lifecycleText({ day, streak, hasFood, lang }: { day: number; streak: number; hasFood: boolean; lang: Lang }): { title: string; body: string } | null {
   const ar = lang === "ar";
   if (day === 1) return hasFood
     ? (ar ? { title: "يومك الثاني مع Healthy", body: "وجبة واحدة تسجّلها اليوم تثبّت عادتك. كمّل." } : { title: "Day two with Healthy", body: "One logged meal today builds the habit. Keep going." })
@@ -170,7 +172,7 @@ export function lifecycleText({ day, streak, hasFood, lang }: { day: number; str
 }
 
 /** Evening nudge for a streak that is still alive but has nothing done today. Kind wording, no blame. */
-export function streakRiskText({ streak, lang }: { streak: number; lang: "ar" | "en" }): { title: string; body: string } {
+export function streakRiskText({ streak, lang }: { streak: number; lang: Lang }): { title: string; body: string } {
   return lang === "ar"
     ? { title: `سلسلتك ${arDays(streak)} تنتظرك`, body: "أي فعل صغير يكمّلها: كوب مياه، أو وجبة تسجّلها، أو تحدٍّ واحد." }
     : { title: `Your ${streak}-day streak is waiting`, body: "Any small action keeps it going: a glass of water, a logged meal or one challenge." };
@@ -178,7 +180,7 @@ export function streakRiskText({ streak, lang }: { streak: number; lang: "ar" | 
 
 export type WeekSummary = { activeDays: number; challenges: number; foodDays: number; weightDelta: number | null; towardGoal: boolean; streak: number };
 /** Sunday summary of the week that just ended (numbers only; a weight change is mentioned only when it moves toward the goal). */
-export function weeklyText(w: WeekSummary, lang: "ar" | "en"): { title: string; body: string } {
+export function weeklyText(w: WeekSummary, lang: Lang): { title: string; body: string } {
   const parts: string[] = [];
   if (lang === "ar") {
     parts.push(`${arDays(w.activeDays)} نشاط`);
@@ -195,8 +197,20 @@ export function weeklyText(w: WeekSummary, lang: "ar" | "en"): { title: string; 
 }
 
 /** A few hours after signing up, for people who have not logged a meal or finished a challenge yet: one small, concrete first step. */
-export function welcomeNudgeText(lang: "ar" | "en"): { title: string; body: string } {
+export function welcomeNudgeText(lang: Lang): { title: string; body: string } {
   return lang === "ar"
-    ? { title: "سجّل أول وجبة في ١٠ ثواني", body: "اختر من ١٥٥ وجبة أو صوّر طبقك، وشوف سعراتك فورًا" }
-    : { title: "Log your first meal in 10 seconds", body: "Pick from 155 meals or snap your plate and see your calories right away." };
+    ? { title: "سجّل أول وجبة في ١٠ ثواني", body: "اختر من ٢٢٦ وجبة أو صوّر طبقك، وشوف سعراتك فورًا" }
+    : { title: "Log your first meal in 10 seconds", body: "Pick from 226 meals or snap your plate and see your calories right away." };
+}
+
+/** For someone who has been away for a week or more: no lost streak, no blame, one easy thing. */
+export function comebackText({ lang, seed }: { lang: Lang; seed?: number }): { title: string; body: string } {
+  return lang === "ar"
+    ? pick([{ title: "بداية جديدة بضغطة واحدة", body: "تحدٍّ سهل واحد اليوم، ومش مطلوب تعوّض اللي فات. شاراتك وأطول سلسلة لك محفوظة." }, { title: "كمّل من حيث توقفت", body: "اشرب كوب مياه واضغط مرة واحدة، ويومك محسوب." }], seed)
+    : pick([{ title: "A fresh start is one tap away", body: "One easy challenge today, nothing to catch up on. Your badges and best streak are still here." }, { title: "Pick up where you left off", body: "Drink a glass of water, tap once, and today counts." }], seed);
+}
+
+/** Every notice is written in Arabic and English; Simplified Chinese is the English line looked up in the notice dictionary. */
+export function inLang(lang: Lang, t: { title: string; body: string }): { title: string; body: string } {
+  return lang === "zh" ? { title: zhNotify(t.title), body: zhNotify(t.body) } : t;
 }

@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { clearGetCache } from "@/lib/useGet";
-import { useApp } from "@/components/AppProvider";
+import { useApp, type Lang } from "@/components/AppProvider";
 import { PlusBadge, PlusStyle, sinceLabel } from "@/components/Plus";
 import { Field, Gate, Notice, PageHeader, Spinner, VerifiedBadge } from "@/components/ui";
 import { DisclaimerBanner } from "@/components/Domain";
 import { Icon } from "@/components/Icon";
 import { AiPrivacyCard } from "@/components/AiConsent";
+import { DisplaySettings } from "@/components/DisplaySettings";
 import { AppFeatures } from "@/components/AppFeatures";
 import { MENU_REGIONS, REGION_LABEL, type Region } from "@/lib/region";
 import { ALLERGENS, EQUIPMENT, JOINTS, LEVELS, PREF_LABELS } from "@/lib/ai-prefs";
@@ -19,7 +20,7 @@ function Choice({ value, options, onChange, label }: { value: string; options: [
   return (
     <div role="radiogroup" aria-label={label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(options.length, 3)}, minmax(0,1fr))` }}>
       {options.map(([v, l, ic]) => (
-        <button type="button" key={v} role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 text-sm font-extrabold transition ${value === v ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-white text-ink-soft"}`}>
+        <button type="button" key={v} role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 text-sm font-extrabold transition ${value === v ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-card text-ink-soft"}`}>
           {ic && <Icon name={ic} size={20} />}{l}
         </button>
       ))}
@@ -186,10 +187,11 @@ function Inner() {
       </section>
       <section className="card space-y-4">
         <h2 className="h2">{tr("اللغة والخصوصية", "Language and privacy")}</h2>
-        <div><span className="label">{tr("اللغة", "Language")}</span><Choice label={tr("اللغة", "Language")} value={lang} onChange={(v) => setLang(v as "ar" | "en")} options={[["ar", "العربية"], ["en", "English"]]} /></div>
+        <div><span className="label">{tr("اللغة", "Language")}</span><Choice label={tr("اللغة", "Language")} value={lang} onChange={(v) => setLang(v as Lang)} options={[["en", "English"], ["ar", "العربية"], ["zh", "简体中文"]]} /></div>
         <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" className="h-6 w-6 accent-brand-600" checked={leader} onChange={(e) => setLeader(e.target.checked)} /><span className="font-bold">{tr("أظهر اسمي في لوحة المتصدرين", "Show me on the leaderboard")}</span></label>
         <p className="muted">{tr("لن يظهر وزنك أو حالتك الصحية أو نظامك الغذائي في أي مكان عام.", "Your weight, conditions and diet plan are never shown anywhere public.")}</p>
       </section>
+      <DisplaySettings />
       <AiPrivacyCard />
       <AppFeatures />
       <DisclaimerBanner conditions={f.conditions} />

@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { PINET_URL } from "@/config/pi";
-import { useApp } from "./AppProvider";
+import { useApp, type Lang } from "./AppProvider";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 
@@ -13,8 +13,8 @@ export type Duo = {
 };
 
 /** "23 - 29 Nov" in the reader's language, never reversed by text direction. */
-const range = (a: string, b: string, lang: "ar" | "en") => {
-  const f = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const range = (a: string, b: string, lang: Lang) => {
+  const f = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString({ ar: "ar-EG", en: "en-GB", zh: "zh-CN" }[lang], { day: "numeric", month: "short", timeZone: "UTC" });
   return `${f(a)} – ${f(b)}`;
 };
 
@@ -63,23 +63,23 @@ export function DuoSection({ duos, reload, cheered, onCheer }: { duos: Duo[]; re
             {[[tr("أنت", "You"), d.mine], [tr("صديقك", "Friend"), d.theirs]].map(([l, n]) => (
               <div key={l as string}>
                 <div className="flex justify-between text-sm font-bold"><span>{l}</span><span className="tabular-nums">{n as number}/{d.total}</span></div>
-                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white"><div className="bar-grow h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, ((n as number) / d.total) * 100)}%` }} /></div>
+                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-card"><div className="bar-grow h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, ((n as number) / d.total) * 100)}%` }} /></div>
               </div>
             ))}
             <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${d.sharedStreak > 0 ? "bg-sun-100 text-sun-600" : "bg-white text-ink-soft"}`}><Icon name="flame" size={14} />{tr(`سلسلتكما: ${d.sharedStreak}`, `Shared streak: ${d.sharedStreak}`)}</span>
-              {d.week > 1 && <span className="rounded-full bg-white px-2.5 py-1 text-ink-soft">{tr(`الأسبوع ${d.week}`, `Week ${d.week}`)}</span>}
-              {!d.finished && <span className="rounded-full bg-white px-2.5 py-1 text-ink-soft">{d.graceUsed ? tr("حماية اليوم استُخدمت", "Grace day used") : tr("حماية يوم متاحة", "1 grace day available")}</span>}
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${d.sharedStreak > 0 ? "bg-sun-100 text-sun-600" : "bg-card text-ink-soft"}`}><Icon name="flame" size={14} />{tr(`سلسلتكما: ${d.sharedStreak}`, `Shared streak: ${d.sharedStreak}`)}</span>
+              {d.week > 1 && <span className="rounded-full bg-card px-2.5 py-1 text-ink-soft">{tr(`الأسبوع ${d.week}`, `Week ${d.week}`)}</span>}
+              {!d.finished && <span className="rounded-full bg-card px-2.5 py-1 text-ink-soft">{d.graceUsed ? tr("حماية اليوم استُخدمت", "Grace day used") : tr("حماية يوم متاحة", "1 grace day available")}</span>}
             </div>
             {yourTurn && (
               <Link href="/today" className="flex items-center justify-between gap-2 rounded-xl bg-sun-500 px-3 py-2.5 text-sm font-extrabold text-white">
-                <span><bdi dir="ltr">@{d.partner}</bdi> {tr("أنجز اليوم. دورك!", "finished today. Your turn!")}</span><Icon name={lang === "ar" ? "arrowL" : "arrowR"} size={16} />
+                <span><bdi dir="ltr">@{d.partner}</bdi> {tr("أنجز اليوم. دورك!", "finished today. Your turn!")}</span><Icon name={tr("arrowL", "arrowR")} size={16} />
               </Link>
             )}
             {!d.finished && (
-              <button type="button" role="switch" aria-checked={d.autoRenew} onClick={() => toggleRenew(d.id, !d.autoRenew)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-extrabold">
+              <button type="button" role="switch" aria-checked={d.autoRenew} onClick={() => toggleRenew(d.id, !d.autoRenew)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-card px-3 py-2 text-xs font-extrabold">
                 <span>{tr("تجديد التحدي تلقائيًا كل أسبوع", "Renew the challenge automatically each week")}</span>
-                <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${d.autoRenew ? "bg-brand-600" : "bg-line"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${d.autoRenew ? "start-[1.125rem]" : "start-0.5"}`} /></span>
+                <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${d.autoRenew ? "bg-brand-600" : "bg-line"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition-all ${d.autoRenew ? "start-[1.125rem]" : "start-0.5"}`} /></span>
               </button>
             )}
             {!d.finished && (

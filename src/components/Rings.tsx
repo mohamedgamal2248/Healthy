@@ -6,7 +6,7 @@ import { useApp } from "./AppProvider";
 import { addDays, weekStart } from "@/lib/dates";
 
 /** Progress ring (SVG). `value/max` is clamped to 0..1; the track and colour follow the site palette. */
-export function Ring({ value, max, size = 80, stroke = 9, color = "#059669", track = "#d1fae5", children, label }: { value: number; max: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode; label?: string }) {
+export function Ring({ value, max, size = 80, stroke = 9, color = "#059669", track = "var(--color-brand-100)", children, label }: { value: number; max: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode; label?: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
@@ -79,7 +79,7 @@ export function MacroRings({ totals, targets, estimated }: { totals: Totals; tar
           </div>
         ))}
       </div>
-      {estimated && <p className="mt-1.5 text-center text-[11px] font-bold text-ink-soft">{tr("الأرقام تقديرية للإرشاد العام.", "Estimates for general guidance.")}</p>}
+      {estimated && <p className="mt-1.5 text-center text-[.6875rem] font-bold text-ink-soft">{tr("الأرقام تقديرية للإرشاد العام.", "Estimates for general guidance.")}</p>}
     </div>
   );
 }
@@ -93,7 +93,7 @@ export function FoodTile({ source, size = 48 }: { source: "meal" | "scan" | "man
 /** Last 7 days: gold = a challenge done (streak day), green = only food logged, outline = today, dashed = missed. */
 export function WeekStrip({ week, today, streak, frozen, freezeReady }: { week: { date: string; challenge: boolean; food: boolean }[]; today: string; streak: number; frozen?: boolean; freezeReady?: boolean }) {
   const { tr, lang } = useApp();
-  const loc = lang === "ar" ? "ar-EG" : "en-GB";
+  const loc = tr("ar-EG", "en-GB");
   const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(loc, { ...o, timeZone: "UTC" });
   // Arabic shows the Egyptian calendar week: Saturday on the right through Friday on the left, today highlighted, days still to come
   // dimmed. English keeps the last seven days ending today. The data always covers at least Saturday..today (Saturday is 0-6 days back).
@@ -115,9 +115,9 @@ export function WeekStrip({ week, today, streak, frozen, freezeReady }: { week: 
           const tone = d.future ? "border-line/60 text-ink-soft/50" : d.challenge ? "border-sun-500 bg-sun-50 text-sun-600" : d.food ? "border-brand-500 bg-brand-50 text-brand-700" : isToday ? "border-ink/70 text-ink" : "border-dashed border-line text-ink-soft";
           return (
             <li key={d.date} className="flex flex-col items-center gap-1">
-              <span className="text-[11px] font-bold text-ink-soft">{fmt(d.date, { weekday: "narrow" })}</span>
+              <span className="text-[.6875rem] font-bold text-ink-soft">{fmt(d.date, { weekday: "narrow" })}</span>
               <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-extrabold tabular-nums ${tone} ${isToday ? "ring-2 ring-ink/15 ring-offset-1" : ""}`} aria-label={`${fmt(d.date, { weekday: "long", day: "numeric" })}${d.challenge ? tr(": تحدٍّ منجز", ": challenge done") : d.food ? tr(": أكل مسجّل", ": food logged") : ""}`}>
-                {d.challenge ? <Icon name="flame" size={16} /> : fmt(d.date, { day: "numeric" })}
+                {d.challenge ? <Icon name="flame" size={16} /> : lang === "ar" ? fmt(d.date, { day: "numeric" }) : Number(d.date.slice(8))}
               </span>
             </li>
           );

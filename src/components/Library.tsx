@@ -26,14 +26,14 @@ export function LibraryView() {
     <Link href={`/chef?recipe=${r.id}`} className="card-row !min-h-16 hover:shadow-md">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><Icon name={r.content.kind === "workout" ? "bolt" : r.content.kind === "challenge" ? "flame" : r.content.kind === "scan" ? "camera" : r.content.kind === "fridge" ? "image" : "utensils"} size={24} /></span>
       <div className="min-w-0 flex-1"><p className="truncate font-extrabold">{r.title}</p><p className="muted">{r.content.scan ? `~${Math.round(r.content.scan.totals.calories.mid)} ${tr("سعرة", "kcal")} (${tr("تقدير", "est.")}) · ${Math.round(r.content.scan.totals.protein_g.mid)} ${tr("جم بروتين", "g protein")}` : r.content.recipe ? `${Math.round(r.content.recipe.calories)} ${tr("سعرة", "kcal")} · ${Math.round(r.content.recipe.protein)} ${tr("جم بروتين", "g protein")}` : r.content.fridge ? tr(`${r.content.fridge.ideas.length} أفكار وجبات`, `${r.content.fridge.ideas.length} meal ideas`) : r.content.kind === "workout" ? tr("برنامج تمرين", "Workout") : tr("تحدٍّ مخصص", "Custom challenge")}</p></div>
-      {r.shared && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-600">{tr("مشارَكة", "Shared")}</span>}
+      {r.shared && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[.6875rem] font-bold text-sky-600">{tr("مشارَكة", "Shared")}</span>}
       <Icon name="chevronL" size={20} className="text-ink-soft rtl:block ltr:hidden" /><Icon name="chevronR" size={20} className="text-ink-soft ltr:block rtl:hidden" />
     </Link>
   );
   return (
     <div>
       <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-brand-50 p-1.5">
-        {([["recipes", tr("طلباتي من Healthy AI", "My Healthy AI results")], ["fav", tr("المفضلة", "Favourites")]] as const).map(([k, l]) => (<button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={`min-h-11 rounded-xl text-sm font-extrabold ${tab === k ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft"}`}>{l}</button>))}
+        {([["recipes", tr("طلباتي من Healthy AI", "My Healthy AI results")], ["fav", tr("المفضلة", "Favourites")]] as const).map(([k, l]) => (<button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={`min-h-11 rounded-xl text-sm font-extrabold ${tab === k ? "bg-card text-brand-800 shadow-sm" : "text-ink-soft"}`}>{l}</button>))}
       </div>
       {tab === "recipes" ? (recipes.length ? <div className="space-y-2.5">{recipes.map((r) => <RecipeRow key={r.id} r={r} />)}</div> : <EmptyState icon="chef" title={tr("مفيش نتائج لسه", "Nothing yet")} body={tr("كل نتيجة تطلبها من Healthy AI تتحفظ هنا تلقائيًا.", "Every Healthy AI result is saved here automatically.")} action={<Link href="/chef" className="btn-primary">{tr("جرّب Healthy AI", "Try Healthy AI")}</Link>} />)
         : !favs ? <PageSkeleton />

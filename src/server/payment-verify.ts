@@ -7,7 +7,7 @@ export type PurchaseRef = { id: string; username: string; kind: "plan" | "pack";
 export const memoFor = (itemKey: string): string => {
   const i = PRICING[itemKey as ItemKey];
   if (!i) return "Healthy";
-  return i.kind === "plan" ? "Healthy Monthly Plan" : `Healthy ${i.credits} Credits`;
+  return i.kind === "plan" ? (i.days === 7 ? "Healthy Weekly Plan" : "Healthy Monthly Plan") : `Healthy ${i.credits} Credits`;
 };
 
 /**

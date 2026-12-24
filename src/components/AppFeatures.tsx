@@ -90,7 +90,7 @@ export function AppFeatures() {
         <button className={piOn ? "btn-ghost btn-sm" : "btn-primary btn-sm"} disabled={piBusy} onClick={togglePi} aria-pressed={piOn}>{piBusy ? <Spinner size={16} /> : null}{piOn ? tr("إيقاف", "Turn off") : tr("تفعيل", "Turn on")}</button>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0"><p className="font-extrabold">{tr("وقت التذكير", "Reminder time")}</p><p className="muted">{tr("بتوقيتك المحلي. يصلك تذكير واحد في اليوم إن لم تُنجز تحديًا.", "In your local time. One reminder a day if you haven't done a challenge.")}</p></div>
+        <div className="min-w-0"><p className="font-extrabold">{tr("وقت التذكير", "Reminder time")}</p><p className="muted">{tr("بتوقيتك المحلي. يصلك تذكير واحد في اليوم إن لم تُنجز تحديًا، وتقل التذكيرات لو غبت.", "In your local time. One reminder a day if you haven't done a challenge, and fewer when you're away.")}</p></div>
         <select className="field !w-auto !min-h-11" value={hour} disabled={hourBusy} onChange={(e) => setHour(Number(e.target.value))} aria-label={tr("وقت التذكير", "Reminder time")}>
           {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
         </select>

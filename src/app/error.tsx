@@ -8,7 +8,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     fetch("/api/client-error", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: error.message?.slice(0, 300), digest: error.digest, path: location.pathname }) }).catch(() => {});
   }, [error]);
   return (
-    <div className="mx-auto mt-10 flex max-w-sm flex-col items-center gap-3 rounded-3xl border border-line bg-white p-8 text-center shadow-sm">
+    <div className="mx-auto mt-10 flex max-w-sm flex-col items-center gap-3 rounded-3xl border border-line bg-card p-8 text-center shadow-sm">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600"><Icon name="alert" size={28} /></span>
       <h2 className="text-lg font-extrabold">حصلت مشكلة غير متوقعة / Something went wrong</h2>
       <p className="text-sm text-ink-soft">جرّب مرة أخرى. لو استمرت المشكلة، ارجع للرئيسية. / Try again, or go back home.</p>

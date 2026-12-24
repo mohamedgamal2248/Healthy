@@ -83,19 +83,20 @@ export function ctxKey(p: AiPrefs, d?: DayCtx | null): string {
 }
 
 const ALLERGEN_RE: Record<string, RegExp> = {
-  nuts: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:لوز|جوز|فستق|بندق|كاجو|مكسرات|سوداني|عين جمل|almonds?|walnuts?|pistachios?|hazelnuts?|cashews?|peanuts?|pecans?|nuts?)(?![\p{L}])/u,
-  dairy: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:لبن|لبنه|حليب|جبن|جبنه|زبادي|قشطه|كريمه|زبده|قريش|رايب|موزاريلا|بارميزان|سمن|milk|cheese|yogh?urt|cream|butter|ghee|labneh|feta|mozzarella|cottage)(?![\p{L}])/u,
-  eggs: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:بيض|بيضه|بيضات|مايونيز|eggs?|omelet+e?|mayo|mayonnaise)(?![\p{L}])/u,
-  gluten: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:قمح|عيش|خبز|مكرونه|دقيق|شعير|فريك|سميد|كسكسي|بقسماط|شعريه|فطير|رقاق|برغل|bread|wheat|pasta|flour|barley|couscous|semolina|noodles?|bulgur|freekeh|toast|crackers?|pita|macaroni|spaghetti)(?![\p{L}])/u,
-  seafood: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:سمك|سمكه|جمبري|روبيان|تونه|سلمون|كابوريا|سردين|بوري|بلطي|محار|حبار|كلماري|fish|shrimps?|prawns?|tuna|salmon|crab|squid|calamari|sardines?|lobster|oysters?|mussels?)(?![\p{L}])/u,
-  sesame: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:سمسم|طحينه|طحينيه|sesame|tahini|halva|halawa)(?![\p{L}])/u,
+  nuts: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:لوز|جوز|فستق|بندق|كاجو|مكسرات|سوداني|عين جمل|almonds?|walnuts?|pistachios?|hazelnuts?|cashews?|peanuts?|pecans?|nuts?)(?![\p{L}])|花生|坚果|杏仁|核桃|腰果|开心果|榛子|松子|夏威夷果/u,
+  dairy: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:لبن|لبنه|حليب|جبن|جبنه|زبادي|قشطه|كريمه|زبده|قريش|رايب|موزاريلا|بارميزان|سمن|milk|cheese|yogh?urt|cream|butter|ghee|labneh|feta|mozzarella|cottage)(?![\p{L}])|牛奶|羊奶|奶酪|芝士|乳酪|酸奶|黄油|奶油|乳清|炼乳|奶粉|奶豆腐/u,
+  eggs: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:بيض|بيضه|بيضات|مايونيز|eggs?|omelet+e?|mayo|mayonnaise)(?![\p{L}])|鸡蛋|鸭蛋|鹌鹑蛋|蛋黄|蛋清|蛋液|炒蛋|煎蛋|蒸蛋|蛋饼|蛋花|蛋羹|蛋卷|荷包蛋|溏心蛋|水煮蛋|美乃滋/u,
+  gluten: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:قمح|عيش|خبز|مكرونه|دقيق|شعير|فريك|سميد|كسكسي|بقسماط|شعريه|فطير|رقاق|برغل|bread|wheat|pasta|flour|barley|couscous|semolina|noodles?|bulgur|freekeh|toast|crackers?|pita|macaroni|spaghetti)(?![\p{L}])|小麦|全麦|大麦|面包|面条|面粉|面饼|意面|意大利面|通心粉|馒头|饺子|包子|馄饨|拉面|乌冬|吐司|饼干|薄饼|布格麦|古斯米/u,
+  seafood: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:سمك|سمكه|جمبري|روبيان|تونه|سلمون|كابوريا|سردين|بوري|بلطي|محار|حبار|كلماري|fish|shrimps?|prawns?|tuna|salmon|crab|squid|calamari|sardines?|lobster|oysters?|mussels?)(?![\p{L}])|鱼|虾|蟹|贝|鱿|章鱼|海鲜|牡蛎|生蚝|蛤|金枪/u,
+  sesame: /(?<![\p{L}])(?:ال|و|ب|ل)*(?:سمسم|طحينه|طحينيه|sesame|tahini|halva|halawa)(?![\p{L}])|芝麻|香油|麻酱/u,
 };
 
 /** The first allergen key / disliked word found in `text`, or null. Used to reject (and refund) an answer that ignores a preference. */
 export function violatesPrefs(text: string, p: AiPrefs): string | null {
   const n = normalizeText(text);
   for (const a of p.allergies) if (ALLERGEN_RE[a]?.test(n)) return a;
-  for (const w of normalizeText(p.dislikes).split(/[,،\s]+/)) {
+  for (const w of normalizeText(p.dislikes).split(/[,،、，\s]+/)) {
+    if (/\p{Script=Han}/u.test(w)) { if (n.includes(w)) return w; continue; } // Chinese is written without spaces: any occurrence counts
     if (w.length < 2) continue;
     const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp(`(?<![\\p{L}])(?:ال|و|ب|ل)*${esc}`, "u").test(n)) return w;

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Cairo, Inter } from "next/font/google";
 import "./globals.css";
+import { DISPLAY_SCRIPT } from "@/lib/display";
 import { AppProvider } from "@/components/AppProvider";
 import { Shell } from "@/components/Shell";
 import { PwaRegister } from "@/components/PwaRegister";
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning className={`${inter.variable} ${cairo.variable}`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: DISPLAY_SCRIPT }} />
       </head>
       <body>
         <Script src="https://sdk.minepi.com/pi-sdk.js" strategy="afterInteractive" />

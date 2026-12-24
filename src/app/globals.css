@@ -60,18 +60,18 @@ button, a, input, select, textarea { font-family: inherit; }
 @utility card { @apply bg-card rounded-(--radius-card) border border-line p-4 shadow-(--shadow-card); }
 /* Card system: hero (once per page, the main action) · card (information) · row (compact, one tap, fixed height). */
 @utility card-hero { @apply rounded-[1.75rem] bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-5 text-white shadow-(--shadow-card); }
-@utility card-row { @apply flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-white px-3 py-2 shadow-(--shadow-card) transition; }
+@utility card-row { @apply flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-card px-3 py-2 shadow-(--shadow-card) transition; }
 @utility btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer; }
-@utility btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm; }
+@utility btn-primary { @apply btn bg-brand-600 text-white hover:brightness-95 shadow-sm; }
 @utility btn-soft { @apply btn bg-brand-50 text-brand-800 hover:bg-brand-100 border border-brand-100; }
 @utility btn-ghost { @apply btn bg-transparent text-ink-soft hover:bg-brand-50; }
 @utility btn-sun { @apply btn bg-sun-500 text-white hover:bg-sun-600; }
 @utility btn-sm { @apply min-h-10 px-3 text-sm rounded-xl; }
 @utility chip {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink-soft transition cursor-pointer select-none min-h-10;
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink-soft transition cursor-pointer select-none min-h-10;
   &[aria-pressed="true"] { @apply bg-brand-600 border-brand-600 text-white; }
 }
-@utility field { @apply w-full min-h-12 rounded-2xl border border-line bg-white px-4 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand-500 focus:outline-none; }
+@utility field { @apply w-full min-h-12 rounded-2xl border border-line bg-card px-4 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand-500 focus:outline-none; }
 @utility label { @apply mb-1.5 block text-sm font-bold text-ink; }
 @utility muted { @apply text-sm text-ink-soft; }
 @utility h1 { @apply text-2xl font-extrabold leading-tight sm:text-3xl; }
@@ -102,3 +102,29 @@ button, a, input, select, textarea { font-family: inherit; }
 html[data-accent="blue"] { --color-brand-50:#eff6ff; --color-brand-100:#dbeafe; --color-brand-200:#bfdbfe; --color-brand-300:#93c5fd; --color-brand-400:#60a5fa; --color-brand-500:#3b82f6; --color-brand-600:#2563eb; --color-brand-700:#1d4ed8; --color-brand-800:#1e40af; --color-brand-900:#1e3a8a; --color-canvas:#f5f9ff; --color-line:#dbe6f5; }
 html[data-accent="purple"] { --color-brand-50:#f5f3ff; --color-brand-100:#ede9fe; --color-brand-200:#ddd6fe; --color-brand-300:#c4b5fd; --color-brand-400:#a78bfa; --color-brand-500:#8b5cf6; --color-brand-600:#7c3aed; --color-brand-700:#6d28d9; --color-brand-800:#5b21b6; --color-brand-900:#4c1d95; --color-canvas:#f8f6ff; --color-line:#e4def5; }
 html[data-accent="rose"] { --color-brand-50:#fff1f2; --color-brand-100:#ffe4e6; --color-brand-200:#fecdd3; --color-brand-300:#fda4af; --color-brand-400:#fb7185; --color-brand-500:#f43f5e; --color-brand-600:#e11d48; --color-brand-700:#be123c; --color-brand-800:#9f1239; --color-brand-900:#881337; --color-canvas:#fff7f8; --color-line:#f5dde1; }
+
+/* Dark theme (set on <html data-theme>, chosen in the profile). Every tint is mixed from the accent colour, so it works with all of them:
+   50-300 become dark surfaces and borders, 700-900 become light text. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-card:#14211d; --color-canvas:#0c1512; --color-line:#2a3b35; --color-ink:#e9f3ef; --color-ink-soft:#a5bab2;
+  --color-brand-50:color-mix(in srgb, var(--color-brand-600) 16%, #14211d); --color-brand-100:color-mix(in srgb, var(--color-brand-600) 28%, #14211d);
+  --color-brand-200:color-mix(in srgb, var(--color-brand-600) 42%, #14211d); --color-brand-300:color-mix(in srgb, var(--color-brand-600) 65%, #14211d);
+  --color-brand-700:color-mix(in srgb, var(--color-brand-600) 45%, white); --color-brand-800:color-mix(in srgb, var(--color-brand-600) 32%, white); --color-brand-900:color-mix(in srgb, var(--color-brand-600) 18%, white);
+  --color-sun-50:#2b2210; --color-sun-100:#453512; --color-sun-600:#fbbf24;
+  --color-sky-50:#10283a; --color-sky-100:#17394f; --color-sky-600:#7dd3fc;
+  --color-rose-50:#381820; --color-rose-100:#52202c; --color-rose-600:#fb7185;
+  --color-indigo-50:#20214a; --color-indigo-600:#a5b4fc; --color-slate-100:#26332e; --color-slate-300:#64748b; --color-slate-600:#b9c7c1;
+  --shadow-card:0 1px 2px rgb(0 0 0 / .3);
+}
+/* Filled areas with white text keep their deep colours. */
+html[data-theme="dark"] :is(.card-hero, .from-brand-600, .from-brand-500, .bg-brand-700, .bg-brand-800, .bg-brand-900) {
+  --color-brand-100:color-mix(in srgb, var(--color-brand-600) 16%, white); --color-brand-700:color-mix(in srgb, var(--color-brand-600) 86%, black); --color-brand-800:color-mix(in srgb, var(--color-brand-600) 70%, black); --color-brand-900:color-mix(in srgb, var(--color-brand-600) 55%, black);
+}
+html[data-theme="dark"] :is(.from-sun-500, .from-sun-400) { --color-sun-100:#fef3c7; --color-sun-600:#b45309; }
+html[data-theme="dark"] .bg-rose-600 { --color-rose-600:#e11d48; }
+html[data-theme="dark"] .skeleton { background-image: linear-gradient(90deg, #182722 25%, #20332d 50%, #182722 75%); }
+
+/* Larger text: everything is sized in rem, so the whole app scales together. */
+html[data-text="large"] { font-size: 112.5%; }
+html[data-text="xl"] { font-size: 125%; }

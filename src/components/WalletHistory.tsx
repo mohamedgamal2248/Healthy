@@ -32,10 +32,10 @@ export function WalletHistory() {
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><Icon name={ITEM_COPY[p.item_key]?.icon ?? "receipt"} size={22} /></span>
                   <div className="min-w-0 flex-1"><p className="font-extrabold">{ITEM_COPY[p.item_key] ? tr(ITEM_COPY[p.item_key].ar, ITEM_COPY[p.item_key].en) : p.item_key}</p><p className="muted">{new Date(p.created_at).toLocaleString(loc, { dateStyle: "medium", timeStyle: "short" })}</p></div>
-                  <div className="text-end"><p className="font-extrabold tabular-nums">{Number(p.amount_pi)} Pi</p><span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${st[2]}`}>{lang === "ar" ? st[0] : st[1]}</span></div>
+                  <div className="text-end"><p className="font-extrabold tabular-nums">{Number(p.amount_pi)} Pi</p><span className={`rounded-full px-2 py-0.5 text-[.6875rem] font-extrabold ${st[2]}`}>{tr(st[0], st[1])}</span></div>
                 </div>
                 {p.txid && <p className="break-all rounded-xl bg-canvas p-2 text-xs font-semibold text-ink-soft" dir="ltr"><span className="font-extrabold">TXID </span>{p.txid}</p>}
-                {(p.status === "failed" || p.status === "cancelled") && <Notice tone="bad">{tr("لم يتم منح أي شيء. يمكنك المحاولة بشراء جديد.", "Nothing was granted. You can retry with a new purchase.")}{p.fail_reason ? ` (${p.fail_reason})` : ""}</Notice>}
+                {(p.status === "failed" || p.status === "cancelled") && <Notice tone="bad">{tr("لم يتم منح أي شيء. يمكنك المحاولة بشراء جديد.", "Nothing was granted. You can retry with a new purchase.")}</Notice>}
               </li>);
           })}</ul>
         )}

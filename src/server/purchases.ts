@@ -1,9 +1,9 @@
 import { db, must } from "./supabase";
 import { HttpError, E } from "./http";
 import type { Auth } from "./auth";
-import { PRICING, isItemKey } from "@/config/pricing";
+import { PRICING, isItemKey, type ItemKey } from "@/config/pricing";
 import { quote } from "./pi-price";
-import { hasPaidPlan } from "./credits";
+import { paidPlanKey } from "./credits";
 import { approvePayment, cancelPayment, completePayment, getPayment, type PiPayment } from "./pi-backend";
 import { completedProperly, memoFor, paymentMismatch, type PurchaseRef } from "./payment-verify";
 
@@ -16,8 +16,10 @@ type PurchaseRow = PurchaseRef & { status: string };
 export async function createPurchase(a: Auth, itemKey: unknown) {
   if (!isItemKey(itemKey)) throw E.bad("عنصر غير معروف.", "Unknown item.");
   const item = PRICING[itemKey];
-  // Renewal opens only after the current 30 days end (no stacking while the plan is active).
-  if (item.kind === "plan" && (await hasPaidPlan(a.username))) {
+  // Renewal opens only after the current plan ends. One exception: from the 7-day plan people can move up to 30 days at any
+  // time (the 30 days are added after the days they already paid for).
+  const running = item.kind === "plan" ? await paidPlanKey(a.username) : null;
+  if (running && !(running === "plan_weekly" && item.key === "plan_monthly")) {
     throw new HttpError(409, "plan_active", "خطتك الحالية ما زالت فعّالة. يفتح التجديد عند انتهائها.", "Your current plan is still active. Renewal opens when it ends.");
   }
   const q = await quote(item.key); // live OKX rate, rounded up to a whole Pi
@@ -25,7 +27,7 @@ export async function createPurchase(a: Auth, itemKey: unknown) {
     await db().from("hl_purchases").insert({ username: a.username, kind: item.kind, item_key: item.key, amount_pi: q.pricePi, status: "pending" }).select("id").single(),
   ) as { id: string };
   // Amount and memo are decided on the server; the client only passes them to the Pi SDK.
-  return { purchaseId: row.id, amount: q.pricePi, usd: q.usd, rate: q.rate.usdPerPi, memo: memoFor(item.key), metadata: { purchaseId: row.id, item: item.key } };
+  return { purchaseId: row.id, amount: q.pricePi, memo: memoFor(item.key), metadata: { purchaseId: row.id, item: item.key } };
 }
 
 type Payer = { username: string; uid: string };
@@ -151,13 +153,38 @@ export async function handleIncomplete(a: Payer, paymentId: string) {
   if (payment.user_uid !== a.uid) throw payErr("wrong_payer");
   const pid = String((payment.metadata as { purchaseId?: unknown } | undefined)?.purchaseId ?? "");
   if (!UUID_RE.test(pid)) throw payErr("wrong_memo");
-  const row = must(await db().from("hl_purchases").select("id,username,status").eq("id", pid).maybeSingle()) as { id: string; username: string; status: string } | null;
+  const row = must(await db().from("hl_purchases").select("id,username,status,item_key").eq("id", pid).maybeSingle()) as { id: string; username: string; status: string; item_key: string } | null;
   if (!row || row.username !== a.username) throw payErr("wrong_payer");
   if (payment.transaction?.txid) {
     await complete(a, paymentId, payment.transaction.txid);
-    return { result: "completed" as const };
+    return { result: "completed" as const, item: row.item_key };
   }
   if (!payment.status.cancelled && !payment.status.user_cancelled && !payment.status.developer_completed) await cancelPayment(paymentId);
   await db().from("hl_purchases").update({ status: "cancelled", fail_reason: "incomplete_cancelled" }).eq("id", row.id).in("status", ["pending", "approved"]);
   return { result: "cancelled" as const };
+}
+
+export type Unfinished = { id: string; item_key: ItemKey; created_at: string };
+/**
+ * The last purchase of the past 3 days if it never finished and nothing was bought since: the app offers to continue it. Pi cannot reopen
+ * an old payment, so "continue" starts a clean one for the same item (the leftover is settled first, see handleIncomplete).
+ */
+export async function unfinishedPurchase(username: string): Promise<Unfinished | null> {
+  const row = (must(await db().from("hl_purchases").select("id,kind,item_key,status,created_at").eq("username", username).order("created_at", { ascending: false }).limit(1)) as { id: string; kind: string; item_key: string; status: string; created_at: string }[])[0];
+  if (!row || row.status === "completed" || !isItemKey(row.item_key)) return null;
+  const age = Date.now() - new Date(row.created_at).getTime();
+  if (age > 3 * 86400_000 || age < 20_000) return null; // too old, or being paid right now
+  if (row.kind === "plan" && (await paidPlanKey(username))) return null;
+  return { id: row.id, item_key: row.item_key, created_at: row.created_at };
+}
+
+export const PAY_STAGES = ["auth", "create", "sdk", "approve", "complete", "cancelled", "no_answer"] as const;
+/** Why a payment stopped, in the wallet's or server's own words. No amounts, no keys: it only helps us fix the step that fails. */
+export async function logPaymentProblem(a: Auth, e: { stage: (typeof PAY_STAGES)[number]; purchaseId?: string; item?: string; message?: string }, userAgent: string) {
+  const pi = /PiBrowser\/?[\d.]*/i.exec(userAgent)?.[0] ?? "other browser";
+  const os = /iPhone|iPad/i.test(userAgent) ? "iOS" : /Android ?[\d.]*/i.exec(userAgent)?.[0] ?? "";
+  must(await db().from("hl_payment_events").insert({
+    username: a.username, purchase_id: e.purchaseId && UUID_RE.test(e.purchaseId) ? e.purchaseId : null, item_key: isItemKey(e.item) ? e.item : null,
+    stage: e.stage, message: (e.message ?? "").replace(/\s+/g, " ").slice(0, 200) || null, platform: `${pi} ${os}`.trim().slice(0, 60),
+  }));
 }

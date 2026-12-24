@@ -29,11 +29,11 @@
 
 ### ٢. الدخول والتحدي اليومي (٠:٢٥ – ٠:٤٥)
 
-**على الشاشة:** سجّل الدخول بـ Pi، وفي صفحة Today علّم على تحدي واحد وخلّي السلسلة تبان.
+**على الشاشة:** سجّل الدخول بـ Pi. أول حاجة في صفحة Today هي تحدي سهل واحد: اضغط **I did it**، وبعدها بتظهر باقي التحديات والسلسلة. لو الحساب قديم هتلاقي التحديات الثلاثة على طول، علّم على واحد. بعدها اضغط علامة الصح في كارت **Weekly group challenge**.
 
-> "I sign in with Pi: no email, no password. Three small challenges a day. One tap, and my streak grows. Health details are optional."
+> "I sign in with Pi: no email, no password. The first thing I see is one easy challenge. One tap, and today counts. One more tap joins this week's group challenge. Health details are optional."
 
-*بدخل بـ Pi من غير إيميل أو كلمة مرور. ٣ تحديات صغيرة كل يوم، والبيانات الصحية اختيارية.*
+*بدخل بـ Pi من غير إيميل أو كلمة مرور. أول حاجة بشوفها تحدي سهل واحد، وضغطة كمان بتدخلني تحدي المجموعة. البيانات الصحية اختيارية.*
 
 ### ٣. إيه اللي بيتبعت للذكاء الاصطناعي (٠:٤٥ – ١:١٥)
 
@@ -45,7 +45,7 @@
 
 ### ٤. الشراء بـ Pi، من غير قطع مهم (١:١٥ – ١:٥٥)
 
-**على الشاشة:** افتح **Credits & plans** ← **Subscribe** ← اضغط **Pay** ← أكّد في محفظة Pi ← استنى شاشة **Healthy Plus is active** واثبت عليها ٣ ثواني.
+**على الشاشة:** افتح **Credits & plans** ← **Subscribe** (باقة ٣٠ يوم، أول واحدة) ← اضغط **Pay** ← أكّد في محفظة Pi ← استنى شاشة **Healthy Plus is active** واثبت عليها ٣ ثواني.
 
 > "Now I'll buy Healthy Plus with Pi. I see the price first, then I confirm in my Pi Wallet. The server checks the payment with Pi before it unlocks anything. Done: thirty days, one payment, and it does not renew by itself."
 
@@ -53,9 +53,9 @@
 
 ### ٥. الخطة المدفوعة (١:٥٥ – ٢:١٥)
 
-**على الشاشة:** من نفس الشاشة اضغط **Build my weekly plan**، وبعدها **Build my plan**. انزل على أول يومين، وبعدهم **Shopping list** وعلّم على صنف.
+**على الشاشة:** من نفس الشاشة اضغط **Build my weekly plan**، وبعدها **Build my plan**. انزل على أول يومين، وبعدهم **Shopping list** وعلّم على صنف. قبلها اضغط زر التبديل بجانب وجبة عشان تتغير.
 
-> "One tap takes me to my plan: seven days that match my calorie target, with a shopping list."
+> "One tap takes me to my plan: seven days that match my calorie target, with a shopping list. If I don't like a meal, one tap swaps it."
 
 *ضغطة واحدة توديني لخطتي: ٧ أيام على هدف سعراتي، وقايمة مشتريات.*
 

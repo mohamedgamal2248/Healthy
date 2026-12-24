@@ -5,7 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { Field, Gate, Notice, PageHeader, PageSkeleton, Sheet, Spinner } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { INGREDIENTS, MEAL_TAGS } from "@/data/ingredients";
-import { ControlPanel, EconomyPanel, ExperimentsPanel, FunnelCard, NextWeekAdmin, NotifPerf, ReviewQueue, TodaySummary, UserDetailSheet } from "@/components/AdminTools";
+import { ControlPanel, EconomyPanel, PaymentProblems, ExperimentsPanel, FunnelCard, NextWeekAdmin, NotifPerf, ReviewQueue, TodaySummary, UserDetailSheet } from "@/components/AdminTools";
 
 type Ch = { id: string; type: string; title_ar: string; title_en: string; target_value: number | null; unit: string | null; active: boolean };
 type Meal = { id: string; meal_type: "breakfast" | "lunch" | "dinner"; name_ar: string; name_en: string; photo_url: string | null; time_min: number; calories: number; protein_g: number; why_ar: string; why_en: string; tags: string[]; ingredients: { item: string; qty: string; key?: string }[]; steps: string[]; active: boolean };
@@ -61,7 +61,7 @@ function Inner() {
       {tab === "users" && <><FunnelCard /><NextWeekAdmin /><UsersAdmin /></>}
       {tab === "review" && <ReviewQueue />}
       {tab === "control" && <ControlPanel />}
-      {tab === "econ" && <EconomyPanel />}
+      {tab === "econ" && <div className="space-y-4"><PaymentProblems /><EconomyPanel /></div>}
       {tab === "experiments" && <ExperimentsPanel />}
       {tab === "monitor" && <MonitorAdmin />}
       {tab === "challenges" && <ChallengeAdmin items={chs} onSave={(c) => post("/admin/challenges", c)} busy={busy} />}
@@ -96,7 +96,7 @@ function AiCost({ stats }: { stats: Stats }) {
           {stats.aiByKind.map((k) => {
             const high = k.avgCost > 0.01;
             return (
-              <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => { setKind(kind === k.kind ? "" : k.kind); setMore(false); }} className={`rounded-2xl border p-3 text-start transition ${kind === k.kind ? "border-brand-600 bg-brand-50" : "border-line bg-white"}`}>
+              <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => { setKind(kind === k.kind ? "" : k.kind); setMore(false); }} className={`rounded-2xl border p-3 text-start transition ${kind === k.kind ? "border-brand-600 bg-brand-50" : "border-line bg-card"}`}>
                 <span className="flex items-center justify-between gap-2"><span className="font-extrabold">{label[k.kind] ?? k.kind}</span><span className="text-xs text-ink-soft tabular-nums">{k.n}{k.refunded ? ` (${k.refunded})` : ""}</span></span>
                 <span className={`mt-1 block text-lg font-extrabold tabular-nums ${high ? "text-rose-600" : ""}`} dir="ltr">{usd(k.avgCost)}</span>
                 <span className="block text-[11px] text-ink-soft tabular-nums" dir="ltr">{tr("متوسط", "avg")} in {k.avgIn} · out {k.avgOut}</span>
@@ -483,7 +483,7 @@ function CountryList({ countries, total }: { countries: CountryRow[]; total: num
               <div className="relative flex items-center gap-2">
                 <span className="w-5 text-xs tabular-nums text-ink-soft">{i + 1}</span>
                 <span className="font-extrabold">{countryName(c.code, lang)}</span>
-                <span className="rounded-md bg-white/80 px-1.5 text-[10px] font-bold text-ink-soft" dir="ltr">{c.code}</span>
+                <span className="rounded-md bg-card/80 px-1.5 text-[10px] font-bold text-ink-soft" dir="ltr">{c.code}</span>
                 <span className="ms-auto font-extrabold tabular-nums">{c.users}<span className="ms-1 text-xs font-normal text-ink-soft">{pct(c.users, total)}</span></span>
               </div>
               {extra && <p className="relative ps-7 text-xs text-ink-soft">{extra}</p>}

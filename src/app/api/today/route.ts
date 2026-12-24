@@ -7,7 +7,9 @@ import { effectiveStreak, freezeAvailable, isFrozen } from "@/lib/streak";
 import { mealsFromPlanDay, mealsOfTheDay } from "@/server/meals";
 import { planToday } from "@/server/autolog";
 import { balancesFrom } from "@/server/credits";
-import { currentGroup, groupCounts } from "@/server/community";
+import { checkedInToday, currentGroup, groupCounts } from "@/server/community";
+import { unfinishedPurchase } from "@/server/purchases";
+import { homeRegion } from "@/lib/region";
 import { TRIAL_CREDITS } from "@/config/pricing";
 import { foodFromRows, targetFrom, type Row } from "@/server/food";
 import { addDays, weekStart } from "@/lib/dates";
@@ -28,13 +30,15 @@ export const GET = route(async (req) => {
   // Three parallel calls in total: today's challenges (may insert today's picks), the cached catalogue, and ONE
   // database function that returns everything else per user (streak, badges, diary, balances, group...).
   const kyc = !!a.profile.kyc_verified;
-  const [{ rows, swapUsed }, rotation, bundle, planDay, group, nextWeek] = await Promise.all([
+  const [{ rows, swapUsed }, rotation, bundle, planDay, group, nextWeek, unfinished, checked] = await Promise.all([
     timed(ensureToday(a), "challenges", tm),
-    timed(mealsOfTheDay(a.today), "meals", tm),
+    timed(mealsOfTheDay(a.today, homeRegion(a.profile)), "meals", tm),
     timed(Promise.resolve(db().rpc("hl_today_bundle", { p_user: a.username, p_today: a.today, p_week: weekStart(a.today), p_kyc: kyc })).then((r) => must(r) as Bundle), "bundle", tm),
     timed(planToday(a), "plan", tm),
     timed(kyc ? currentGroup(a.today).then(async (g) => ({ g, counts: await groupCounts(g, a.today) })).catch(() => null) : Promise.resolve(null), "group", tm),
     timed(currentOffer(a.username, a.today).catch(() => null), "nextweek", tm),
+    timed(unfinishedPurchase(a.username).catch(() => null), "unfinished", tm),
+    timed(kyc ? checkedInToday(a.username, a.today).catch(() => false) : Promise.resolve(false), "checkin", tm),
   ]);
   // The meals shown are the ones in the person's own weekly plan for today; without a plan (or for a slot an AI recipe fills) the daily rotation is used.
   const dayPlan = planDay.day;
@@ -47,7 +51,7 @@ export const GET = route(async (req) => {
   const streak = { current: st?.current_streak ?? 0, longest: st?.longest_streak ?? 0, last: st?.last_completed_date ?? null, total: st?.total_completed ?? 0, freezeUsed: st?.freeze_used_on ?? null };
   const reminder = reminderFrom(a.today, streak.last, bundle.last_habit);
   const balances = kyc ? balancesFrom(bundle.balances) : null;
-  const community = group ? { title_ar: group.g.title_ar, title_en: group.g.title_en, members: Number(group.counts.members), checkedToday: Number(group.counts.checked), joined: bundle.group_joined, myDays: bundle.group_days ?? 0 } : null;
+  const community = group ? { title_ar: group.g.title_ar, title_en: group.g.title_en, members: Number(group.counts.members), checkedToday: Number(group.counts.checked), joined: bundle.group_joined, myDays: bundle.group_days ?? 0, checkedMe: checked } : null;
   const tf = foodFromRows(a, bundle.food, targetFrom(a, bundle.plan_target), 3);
   const food = tf.day;
   const recent = tf.recent;
@@ -74,6 +78,7 @@ export const GET = route(async (req) => {
     balances,
     community,
     nextWeek,
+    unfinished,
     starter: { rewarded: bundle.trial, reward: TRIAL_CREDITS },
     checklist: { profile: !!a.profile.disclaimer_accepted_at, challenge: streak.total > 0, coach: bundle.coach },
     food: { totals: food.totals, calories: food.totals.calories, target: food.target, targets: food.targets, entries: food.entries.length, recent },

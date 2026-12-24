@@ -21,7 +21,7 @@ export function SampleWeek({ week }: { week: Week }) {
       <div className="grid grid-cols-7 gap-1.5" role="tablist" aria-label={tr("أيام الأسبوع", "Days of the week")}>
         {week.days.map((_, n) => (
           <button key={n} role="tab" aria-selected={i === n} aria-label={tr(`اليوم ${num(n + 1)}`, `Day ${n + 1}`)} onClick={() => setI(n)} className={`min-h-12 rounded-xl text-center font-extrabold transition ${i === n ? "bg-brand-600 text-white shadow-sm" : "bg-brand-50 text-brand-800"}`}>
-            <span className="block text-[10px] leading-none opacity-80">{tr("يوم", "Day")}</span><span className="tabular-nums">{num(n + 1)}</span>
+            <span className="block text-[.625rem] leading-none opacity-80">{tr("يوم", "Day")}</span><span className="tabular-nums">{num(n + 1)}</span>
           </button>
         ))}
       </div>
@@ -29,7 +29,7 @@ export function SampleWeek({ week }: { week: Week }) {
         {d.slots.map((s, n) => (
           <li key={n} className="flex items-center gap-3 px-3 py-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon name={TYPE[s.type][2]} size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-xs font-extrabold text-brand-700">{lang === "ar" ? TYPE[s.type][0] : TYPE[s.type][1]}</span><span className="block font-bold leading-snug">{lang === "ar" ? s.name_ar : s.name_en}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-xs font-extrabold text-brand-700">{tr(TYPE[s.type][0], TYPE[s.type][1])}</span><span className="block font-bold leading-snug">{tr(s.name_ar, s.name_en)}</span></span>
             <span className="shrink-0 text-xs font-bold tabular-nums text-ink-soft">{num(s.calories)} {tr("سعرة", "kcal")}</span>
           </li>
         ))}

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, Logo } from "./Icon";
-import { useApp } from "./AppProvider";
+import { useApp, type Lang } from "./AppProvider";
 import { Sheet, Spinner } from "./ui";
 import { useGet } from "@/lib/useGet";
 
@@ -39,7 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       {status?.maintenance && <div role="status" className="bg-sun-500 px-4 py-2 text-center text-sm font-extrabold text-white">{tr(status.maintenance.ar, status.maintenance.en)}</div>}
-      <header className="sticky top-0 z-40 border-b border-line bg-white/85 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-line bg-card/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Link href={signedIn ? "/today" : "/"} className="flex items-center gap-2.5">
             <Logo />
@@ -47,19 +47,22 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             {me?.balances && (
-              <Link href="/pricing" className="flex h-9 items-center gap-1.5 rounded-full border border-sun-100 bg-gradient-to-br from-sun-50 to-white ps-1 pe-3 transition active:scale-95" aria-label={tr("رصيد طلبات AI", "AI requests balance")}>
+              <Link href="/pricing" className="flex h-9 items-center gap-1.5 rounded-full border border-sun-100 bg-gradient-to-br from-sun-50 to-card ps-1 pe-3 transition active:scale-95" aria-label={tr("رصيد طلبات AI", "AI requests balance")}>
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sun-500 text-white shadow-sm"><Icon name="bolt" size={15} filled /></span>
                 <span className="text-sm font-extrabold tabular-nums text-ink">{me.balances.total}</span>
                 <span className="hidden text-xs font-bold text-ink-soft sm:inline">AI</span>
               </Link>
             )}
-            <button className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-xs font-extrabold text-ink-soft transition active:scale-90" onClick={() => setLang(lang === "ar" ? "en" : "ar")} aria-label={tr("تغيير اللغة", "Switch language")} dir="ltr">
-              {lang === "ar" ? "EN" : "AR"}
-            </button>
+            <label className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-xs font-extrabold text-ink-soft transition active:scale-90" dir="ltr">
+              {lang === "ar" ? "ع" : lang === "zh" ? "中" : "EN"}
+              <select className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full opacity-0" value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label={tr("تغيير اللغة", "Switch language")}>
+                <option value="en">English</option><option value="ar">العربية</option><option value="zh">简体中文</option>
+              </select>
+            </label>
             {signedIn && (
               <span className="relative lg:hidden">
                 
-                <button className={`flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold uppercase text-white transition active:scale-90 ${me!.balances?.planActive ? "ring-2 ring-sun-500 ring-offset-2 ring-offset-white" : ""}`} onClick={() => setMore(true)} aria-label={tr("حسابي", "My account")}>
+                <button className={`flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold uppercase text-white transition active:scale-90 ${me!.balances?.planActive ? "ring-2 ring-sun-500 ring-offset-2 ring-offset-card" : ""}`} onClick={() => setMore(true)} aria-label={tr("حسابي", "My account")}>
                   {me!.balances?.planActive && me!.profile.avatar ? <Icon name={me!.profile.avatar} size={18} /> : me!.profile.username.slice(0, 1)}
                 </button>
               </span>
@@ -105,19 +108,19 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
 
       {signedIn && !bare && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={tr("التنقل", "Navigation")}>
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={tr("التنقل", "Navigation")}>
           <ul className="mx-auto grid max-w-lg grid-cols-5 items-end">
             {MAIN.map((i) =>
               i.primary ? (
                 <li key={i.href} className="flex justify-center">
-                  <Link href={i.href} aria-current={active(i.href) ? "page" : undefined} className={`-mt-5 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white text-[10px] font-extrabold text-white shadow-lg transition active:scale-95 ${active(i.href) ? "bg-brand-800" : "bg-gradient-to-br from-brand-500 to-brand-700"}`} aria-label={tr(i.ar, i.en)}>
+                  <Link href={i.href} aria-current={active(i.href) ? "page" : undefined} className={`-mt-5 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-card text-[.625rem] font-extrabold text-white shadow-lg transition active:scale-95 ${active(i.href) ? "bg-brand-800" : "bg-gradient-to-br from-brand-500 to-brand-700"}`} aria-label={tr(i.ar, i.en)}>
                     <Icon name={i.icon} size={24} />
                     {tr(i.ar, i.en)}
                   </Link>
                 </li>
               ) : (
                 <li key={i.href}>
-                  <Link href={i.href} aria-current={active(i.href, i.also) ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${active(i.href, i.also) ? "text-brand-700" : "text-ink-soft"}`}>
+                  <Link href={i.href} aria-current={active(i.href, i.also) ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.6875rem] font-bold ${active(i.href, i.also) ? "text-brand-700" : "text-ink-soft"}`}>
                     <span className={`flex h-8 w-12 items-center justify-center rounded-full transition ${active(i.href, i.also) ? "bg-brand-100" : ""}`}><Icon name={i.icon} size={22} /></span>
                     {tr(i.ar, i.en)}
                   </Link>

@@ -16,6 +16,7 @@ import { foodDay } from "./food";
 import { addDays } from "@/lib/dates";
 import { createHash } from "node:crypto";
 import { detectLang, asLang } from "./ai/lang";
+import type { Lang } from "@/lib/lang";
 import { assertAiOn } from "./flags";
 import { asksForBulk, cautionsFor, hasMedicalFlag, normalizeText, refusalReason, outputIsSafe, DOCTOR_NOTE_AR, DOCTOR_NOTE_EN, REFUSAL_AR, REFUSAL_EN } from "./ai/safety";
 
@@ -33,8 +34,8 @@ export type RecipeContent = CoachContent;
 const CACHE_DAYS = 30;
 /** Same kind + request text + goal + declared conditions => same cached answer (saves provider cost). */
 /** Bump when the prompts change so answers made under old rules are not served from the cache. */
-export const PROMPT_VERSION = "p2026-12-21";
-export function recipeCacheKey(text: string, goal: string | null, conditions: string[], kind: CoachKind = "recipe", lang: "ar" | "en" = "ar", extra = ""): string {
+export const PROMPT_VERSION = "p2026-12-24";
+export function recipeCacheKey(text: string, goal: string | null, conditions: string[], kind: CoachKind = "recipe", lang: Lang = "ar", extra = ""): string {
   const norm = text.toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
   return createHash("sha256").update(`${PROMPT_VERSION}|${kind}|${lang}|${norm}|${goal ?? ""}|${[...conditions].sort().join(",")}${extra ? `|${extra}` : ""}`).digest("hex");
 }
@@ -127,7 +128,7 @@ export async function coachGenerate(a: Auth, prompt: string, kindIn: unknown = "
   const kind: CoachKind = isCoachKind(kindIn) ? kindIn : "recipe";
   const text = prompt.trim();
   // Answer in the language the user wrote in (falls back to the app language).
-  const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
+  const lang = detectLang(text, asLang(uiLang, a.profile.language));
   if (text.length < 3 || text.length > AI_LIMITS.maxPromptChars) throw E.bad(`اكتب طلبًا قصيرًا (٣ إلى ${AI_LIMITS.maxPromptChars} حرفًا).`, `Keep your request short (3 to ${AI_LIMITS.maxPromptChars} characters).`);
   refuseIfUnsafeRequest(text);
   assertAiConsent(a);
@@ -198,7 +199,7 @@ export async function scanMeal(a: Auth, image: unknown, note: unknown, uiLang?: 
   assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("scan");
-  const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
+  const lang = detectLang(text, asLang(uiLang, a.profile.language));
   await enforceGenerationLimits(a.username);
 
   const req = must(
@@ -247,7 +248,7 @@ export async function fridgeMeals(a: Auth, imageIn: unknown, textIn: unknown, ui
   assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("fridge");
-  const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
+  const lang = detectLang(text, asLang(uiLang, a.profile.language));
   await enforceGenerationLimits(a.username);
 
   const req = must(
@@ -316,7 +317,7 @@ export async function refineResult(a: Auth, id: string, action: unknown, noteIn:
 
   const req = must(await db().from("hl_ai_requests").insert({ username: a.username, type: "follow-up", input_summary: `[refine:${action as string}] ${id}`.slice(0, 200), credit_cost: 0, status: "pending" }).select("id").single()) as { id: string };
   await assertSoleInFlight(a.username, req.id);
-  const lang = asLang(uiLang, a.profile.language === "en" ? "en" : "ar");
+  const lang = asLang(uiLang, a.profile.language);
   const ctx = { ...aiPerson(a.profile), lang, prefs: prefsFromProfile(a.profile) };
   let usage: Usage = { tokensIn: 0, tokensOut: 0, searches: 0 };
   try {
@@ -381,7 +382,7 @@ export async function chatTurnReply(a: Auth, messagesIn: unknown, uiLang?: unkno
   assertAiConsent(a);
   if (!aiConfigured()) throw E.notConfigured("Healthy AI");
   await assertAiOn("chat");
-  const lang = detectLang(text, asLang(uiLang, a.profile.language === "en" ? "en" : "ar"));
+  const lang = detectLang(text, asLang(uiLang, a.profile.language));
   await enforceGenerationLimits(a.username);
 
   const req = must(

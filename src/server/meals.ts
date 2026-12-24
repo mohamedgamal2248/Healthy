@@ -74,23 +74,25 @@ export async function getMeal(id: string): Promise<MealRow | null> {
 
 /**
  * Breakfast / lunch / dinner of the day: admin override first, otherwise a daily rotation.
- * The answer is the same for every user on a date, so it is cached per instance: a cold instance reads a small
+ * The answer is the same for everyone on the same date and regional menu, so it is cached per instance: a cold instance reads a small
  * id index and the three chosen rows instead of downloading the whole catalogue.
  */
-export function mealsOfTheDay(date: string): Promise<Record<"breakfast" | "lunch" | "dinner", MealRow | null>> {
-  return memo(`motd:${date}`, 60_000, async () => {
+export function mealsOfTheDay(date: string, region: string = "egypt"): Promise<Record<"breakfast" | "lunch" | "dinner", MealRow | null>> {
+  return memo(`motd:${date}:${region}`, 60_000, async () => {
     const [index, overrides] = await Promise.all([
       memo("meal-index", 5 * 60_000, async () => {
         await ensureSeeded();
-        return must(await db().from("hl_meals").select("id,meal_type").eq("active", true)) as { id: string; meal_type: string }[];
+        return must(await db().from("hl_meals").select("id,meal_type,region").eq("active", true)) as { id: string; meal_type: string; region: string | null }[];
       }),
       must(await db().from("hl_meal_overrides").select("meal_type, meal_id").eq("date", date)) as { meal_type: string; meal_id: string }[],
     ]);
     const ov = new Map(overrides.map((o) => [o.meal_type, o.meal_id]));
     const pickId = (type: "breakfast" | "lunch" | "dinner") => {
-      const ofType = index.filter((m) => m.meal_type === type).map((m) => m.id).sort();
+      const all = index.filter((m) => m.meal_type === type);
       const forced = ov.get(type);
-      if (forced && ofType.includes(forced)) return forced;
+      if (forced && all.some((m) => m.id === forced)) return forced;
+      const local = all.filter((m) => m.region === region);
+      const ofType = (local.length >= 4 ? local : all).map((m) => m.id).sort(); // dishes people actually cook where they live
       return ofType.length ? ofType[dayNumber(date) % ofType.length] : null;
     };
     const ids = { breakfast: pickId("breakfast"), lunch: pickId("lunch"), dinner: pickId("dinner") };

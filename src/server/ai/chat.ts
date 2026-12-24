@@ -2,9 +2,10 @@ import { z } from "zod";
 import { callModel, extractJson, AiNotConfigured, timeLeftMs } from "./provider";
 import { cleanReply, outputIsSafe, safeRefusalText } from "./safety";
 import { AiRefused, AiUnusable } from "./recipe";
-import { langInstruction, type Lang } from "./lang";
+import { langInstruction, pickText, type Lang } from "./lang";
 import { dayLines, prefsLines, type AiPrefs, type DayCtx } from "./context";
 import { GENTLE_FOOD_AR, GENTLE_MOVE_AR } from "./person";
+import { wordCount } from "@/lib/words";
 import { CHAT } from "@/config/pricing";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -13,12 +14,19 @@ export type ChatContext = { goal: string | null; conditions: string[]; gentle?: 
 export const OFFTOPIC_CHAT_AR = "أنا مساعد صحي: أجاوب فقط عن الأكل الصحي والسعرات والتمارين المنزلية البسيطة والعادات اليومية. اسألني في واحد منها.";
 export const OFFTOPIC_CHAT_EN = "I'm a health helper: I only answer about healthy food, calories, simple home workouts and daily habits. Ask me about one of those.";
 
-export const wordCount = (s: string) => (s.trim().match(/\S+/g) ?? []).length;
+export const OFFTOPIC_CHAT_ZH = "我是健康助手：只回答健康饮食、热量、简单的居家锻炼和日常习惯方面的问题。请问我其中的内容。";
+
+export { wordCount };
 
 /** Cuts a reply to at most `max` words, ending on a full sentence when one is available in the last part. */
 export function limitWords(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
   const words = clean.split(" ");
+  if (/\p{Script=Han}/u.test(clean)) { // no spaces between words: count characters (about two per word)
+    if (clean.length <= max * 2.5) return clean;
+    const part = clean.slice(0, max * 2.5), stop = Math.max(part.lastIndexOf("。"), part.lastIndexOf("！"), part.lastIndexOf("？"));
+    return stop > part.length * 0.5 ? part.slice(0, stop + 1) : `${part}…`;
+  }
   if (words.length <= max) return clean;
   const cut = words.slice(0, max).join(" ");
   const end = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("؟"), cut.lastIndexOf("!"), cut.lastIndexOf("?"), cut.lastIndexOf("۔"));
@@ -46,7 +54,7 @@ export function parseChatOutput(raw: unknown, lang: Lang): ChatOut {
   const parsed = Out.safeParse(raw);
   if (!parsed.success) throw new AiUnusable("schema");
   const o = parsed.data;
-  if (!o.on_topic) throw new AiRefused(safeRefusalText(o.reply, lang === "en" ? OFFTOPIC_CHAT_EN : OFFTOPIC_CHAT_AR), "off_topic");
+  if (!o.on_topic) throw new AiRefused(safeRefusalText(o.reply, pickText(lang, OFFTOPIC_CHAT_AR, OFFTOPIC_CHAT_EN, OFFTOPIC_CHAT_ZH)), "off_topic");
   if (/[<>`]|https?:|www\.|\|/i.test(o.reply)) throw new AiUnusable("format");
   const reply = outputIsSafe(o.reply) ? o.reply : cleanReply(o.reply);
   if (!reply) throw new AiUnusable("unsafe_content");

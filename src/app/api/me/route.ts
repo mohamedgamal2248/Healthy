@@ -26,7 +26,7 @@ export const GET = route(async (req) => {
   // The Plus look (colour, avatar icon) and the member-since date exist only while Plus is active.
   const plusOn = !!balances?.planActive;
   const since = plusOn ? (await plusMembers([a.username]).catch(() => new Map<string, string>())).get(a.username) ?? null : null;
-  return ok({ profile: { ...profile, accent: plusOn ? profile.accent ?? null : null, avatar: plusOn ? profile.avatar ?? null : null, plus_since: since, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, aiProvider: aiProviderName(), isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
+  return ok({ profile: { ...profile, accent: plusOn ? profile.accent ?? null : null, avatar: plusOn ? profile.avatar ?? null : null, plus_since: since, home_region: homeRegion({ menu_region: profile.menu_region, country: cc ?? a.profile.country, timezone: a.profile.timezone }), weight_kg: lw ? lw.kg : profile.weight_kg, weight_date: lw?.date ?? null }, balances, aiProvider: aiProviderName(), isAdmin: adminUsernames().includes(a.username.toLowerCase()) });
 });
 
 const Patch = z.object({
@@ -45,7 +45,9 @@ const Patch = z.object({
   household: z.number().int().min(1).max(8).nullable().optional(),
   plan_premium: z.boolean().optional(),
   menu_region: z.enum(["egypt", "east_asia", "usa", "india", "sea"]).nullable().optional(),
-  language: z.enum(["ar", "en"]).optional(),
+  language: z.enum(["ar", "en", "zh"]).optional(),
+  /** The app guessed the language from the device; it does not count as the person's own choice. */
+  language_auto: z.boolean().optional(),
   timezone: z.string().max(60).optional(),
   leaderboard_visible: z.boolean().optional(),
   notify_pi: z.boolean().optional(),
@@ -64,7 +66,7 @@ export const PATCH = route(async (req) => {
   const a = await requireUser(req);
   const parsed = Patch.safeParse(await readJson(req));
   if (!parsed.success) throw E.bad("بيانات الملف الصحي غير صالحة.", "Invalid profile data.");
-  const { accept_disclaimer, ai_consent, ...fields } = parsed.data;
+  const { accept_disclaimer, ai_consent, language_auto, ...fields } = parsed.data;
   // Colour and avatar icon are Healthy Plus perks (clearing them is always allowed).
   if ((fields.accent || fields.avatar) && !(await hasActivePlan(a.username))) throw E.needPlan();
   // A weight typed in the profile is a dated log entry like any other (one source of truth); it is not written to the profile directly.
@@ -73,6 +75,7 @@ export const PATCH = route(async (req) => {
   if (fields.dislikes !== undefined) fields.dislikes = cleanDislikes(fields.dislikes) || null;
   const update: Record<string, unknown> = { ...fields, updated_at: new Date().toISOString() };
   if (fields.reminder_hour !== undefined) update.reminder_set_at = new Date().toISOString(); // an explicit choice counts for the quick start
+  if (fields.language !== undefined && !language_auto) update.language_set_at = new Date().toISOString();
   const merged = { ...a.profile, ...fields };
   if (fields.timezone !== undefined && fields.timezone !== a.profile.timezone) {
     const last = a.profile.timezone_changed_at ? new Date(a.profile.timezone_changed_at).getTime() : 0;
@@ -106,7 +109,7 @@ export const DELETE = route(async (req) => {
   if ((confirm ?? "").toLowerCase() !== a.username.toLowerCase()) throw E.bad("اكتب اسم المستخدم للتأكيد.", "Type your username to confirm.");
   const u = a.username;
   const del = async (t: string, col = "username") => must(await db().from(t).delete().eq(col, u));
-  for (const t of ["hl_weight_logs", "hl_habit_logs", "hl_diet_plans", "hl_weekly_reports", "hl_user_challenges", "hl_streaks", "hl_badges", "hl_favourites", "hl_recipe_likes", "hl_recipe_messages", "hl_group_challenge_members", "hl_push_subscriptions", "hl_food_log", "hl_duos", "hl_week_offers", "hl_ai_requests"]) {
+  for (const t of ["hl_weight_logs", "hl_habit_logs", "hl_diet_plans", "hl_weekly_reports", "hl_user_challenges", "hl_streaks", "hl_badges", "hl_favourites", "hl_recipe_likes", "hl_recipe_messages", "hl_group_challenge_members", "hl_push_subscriptions", "hl_food_log", "hl_duos", "hl_week_offers", "hl_payment_events", "hl_ai_requests"]) {
     if (t === "hl_ai_requests") continue; // recipes reference requests: delete recipes first
     await del(t);
   }

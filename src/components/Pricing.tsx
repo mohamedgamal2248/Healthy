@@ -3,8 +3,9 @@ import { Icon } from "./Icon";
 import { useApp } from "./AppProvider";
 import { ITEM_COPY, itemBenefits } from "./Domain";
 import { PlusCompare } from "./Plus";
+import type { PriceItem } from "@/config/pricing";
 
-export type PriceItem = { key: "plan_monthly" | "pack_small" | "pack_large"; kind: "plan" | "pack"; pricePi: number; usd?: number; credits: number; days: number };
+export type { PriceItem };
 
 export function FreeTierCard({ trial }: { trial: number }) {
   const { tr } = useApp();
@@ -25,11 +26,11 @@ export function FreeTierCard({ trial }: { trial: number }) {
 
 export function PricingGrid({ items, trial, onBuy, buyLabel, locked, lockedKeys = [], lockedNote }: { items: PriceItem[]; trial: number; onBuy?: (i: PriceItem) => void; buyLabel?: (i: PriceItem) => string; locked?: boolean; lockedKeys?: string[]; lockedNote?: (i: PriceItem) => string }) {
   const { tr } = useApp();
-  const order: PriceItem["key"][] = ["plan_monthly", "pack_small", "pack_large"];
+  const order: PriceItem["key"][] = ["plan_monthly", "plan_weekly", "pack_small", "pack_large"];
   const sorted = order.map((k) => items.find((i) => i.key === k)).filter(Boolean) as PriceItem[];
   return (
     <div className="space-y-5">
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {sorted.map((i) => {
         const copy = ITEM_COPY[i.key];
         const featured = i.key === "plan_monthly";
@@ -37,7 +38,7 @@ export function PricingGrid({ items, trial, onBuy, buyLabel, locked, lockedKeys 
           <div key={i.key} className={`card relative flex flex-col ${featured ? "!border-sun-500 ring-2 ring-sun-200" : ""}`}>
             {featured && <span className="absolute -top-3 start-4 rounded-full bg-sun-500 px-3 py-1 text-xs font-extrabold text-white">{tr("الأفضل قيمة", "Best value")}</span>}
             <p className="flex items-center gap-2 text-sm font-extrabold text-ink-soft"><Icon name={copy.icon} size={16} className="text-brand-600" />{tr(copy.ar, copy.en)}</p>
-            <p className="mt-1 text-3xl font-extrabold tabular-nums">{i.pricePi} <span className="text-lg">Pi</span>{i.kind === "plan" && <span className="text-sm font-bold text-ink-soft"> / {tr("٣٠ يومًا", "30 days")}</span>}</p>
+            <p className="mt-1 text-3xl font-extrabold tabular-nums">{i.pricePi} <span className="text-lg">Pi</span>{i.kind === "plan" && <span className="text-sm font-bold text-ink-soft"> / {i.days === 7 ? tr("٧ أيام", "7 days") : tr("٣٠ يومًا", "30 days")}</span>}</p>
             <ul className="mt-4 flex-1 space-y-2 text-sm font-semibold">{itemBenefits(i, tr).map((b) => (<li key={b} className="flex gap-2"><Icon name="check" size={16} className="mt-1 shrink-0 text-brand-600" />{b}</li>))}</ul>
             {onBuy && (() => {
               const off = lockedKeys.includes(i.key);

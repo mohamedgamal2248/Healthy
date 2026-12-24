@@ -46,7 +46,7 @@ function Inner() {
   const save = async (id: string) => { try { const r = await api<{ favourite: boolean }>("/favourites", { body: { type: "recipe", id } }); const base = [...d.topRecipes, ...d.latestRecipes].find((x) => x.id === id); setOv((o) => ({ ...o, [id]: { ...o[id], saved: r.favourite, saves: Math.max(0, (base?.saves ?? 0) + (r.favourite === !!base?.saved ? 0 : r.favourite ? 1 : -1)) } })); } catch (e) { toast(errMsg(e), "err"); } };
   const invite = async () => {
     const url = `${PINET_URL}/?ref=${encodeURIComponent(me?.profile.username ?? "")}`;
-    const text = tr(`انضم لتحدي الأسبوع معايا على Healthy: ${lang === "ar" ? d.group.title_ar : d.group.title_en}`, `Join this week's challenge with me on Healthy: ${d.group.title_en}`);
+    const text = tr(`انضم لتحدي الأسبوع معايا على Healthy: ${tr(d.group.title_ar, d.group.title_en)}`, `Join this week's challenge with me on Healthy: ${d.group.title_en}`);
     try {
       if (navigator.share) await navigator.share({ title: "Healthy", text, url });
       else { await navigator.clipboard.writeText(`${text} ${url}`); toast(tr("تم نسخ رابط الدعوة", "Invite link copied"), "ok"); }
@@ -84,13 +84,13 @@ function Inner() {
       )}
       <section className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-sun-500 to-sun-600 p-5 text-white shadow-(--shadow-card)">
         <p className="flex items-center gap-2 text-sm font-extrabold text-sun-100"><Icon name="users" size={18} />{tr("تحدي الأسبوع الجماعي", "This week's group challenge")}</p>
-        <h2 className="mt-1 text-2xl font-extrabold leading-snug">{lang === "ar" ? d.group.title_ar : d.group.title_en}</h2>
+        <h2 className="mt-1 text-2xl font-extrabold leading-snug">{tr(d.group.title_ar, d.group.title_en)}</h2>
         <p className="mt-1 text-sm font-bold text-sun-100">{d.stats.members >= SMALL_GROUP ? <>{tr(`${d.stats.members} بايونير انضموا · ${d.stats.checkedToday} سجّلوا اليوم`, `${d.stats.members} pioneers joined · ${d.stats.checkedToday} checked in today`)}{myRank ? tr(` · ترتيبك ${myRank}`, ` · your rank ${myRank}`) : ""}</> : tr("تحدي الأسبوع لكل البايونيرز: انضم وادعُ أصحابك.", "This week's challenge for every Pioneer: join and invite your friends.")}</p>
         {d.joined ? (
           <div className="mt-4 flex items-center gap-3">
-            <div className="flex-1"><div className="h-3 overflow-hidden rounded-full bg-white/30"><div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, (d.myDays / 7) * 100)}%` }} /></div><p className="mt-1 text-sm font-bold">{d.myDays}/7 {tr("أيام", "days")}</p></div>
+            <div className="flex-1"><div className="h-3 overflow-hidden rounded-full bg-white/30"><div className="h-full rounded-full bg-card" style={{ width: `${Math.min(100, (d.myDays / 7) * 100)}%` }} /></div><p className="mt-1 text-sm font-bold">{d.myDays}/7 {tr("أيام", "days")}</p></div>
             {d.checkedToday
-              ? <span className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white px-4 font-extrabold text-sun-600"><Icon name="check" />{tr("تم اليوم", "Done today")}</span>
+              ? <span className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-card px-4 font-extrabold text-sun-600"><Icon name="check" />{tr("تم اليوم", "Done today")}</span>
               : <button className="btn !bg-white !text-sun-600" disabled={busy} onClick={() => act("/community/checkin")}>{busy ? <Spinner size={18} /> : <Icon name="check" />}{tr("سجّل اليوم", "Check in today")}</button>}
           </div>
         ) : (
@@ -107,7 +107,7 @@ function Inner() {
         <div className="grid grid-cols-2 gap-3">
           {d.teams.map((t) => (
             <div key={t.key} className={`rounded-2xl p-3 text-center ${t.key === "olive" ? "bg-brand-50" : "bg-sun-50"} ${t.key === d.myTeam ? "ring-2 ring-ink/20" : ""}`}>
-              <p className="font-extrabold">{lang === "ar" ? t.ar : t.en}{t.key === d.myTeam && <span className="ms-1 text-xs text-ink-soft">({tr("فريقك", "yours")})</span>}</p>
+              <p className="font-extrabold">{tr(t.ar, t.en)}{t.key === d.myTeam && <span className="ms-1 text-xs text-ink-soft">({tr("فريقك", "yours")})</span>}</p>
               <p className="text-2xl font-extrabold tabular-nums">{t.days}</p>
               <p className="muted">{tr(`يوم · ${t.members} عضو`, `days · ${t.members} members`)}</p>
             </div>
@@ -147,7 +147,7 @@ function Inner() {
             <summary className="flex cursor-pointer items-center justify-between gap-2"><span className="text-sm font-extrabold text-ink-soft">{tr("سجل أسابيعي", "My weekly record")}</span><span className="text-xs font-bold text-ink-soft">{tr(`آخر ${hist.weeks.length} أسابيع`, `Last ${hist.weeks.length} weeks`)}</span></summary>
             <ul className="mt-3 space-y-2">{hist.weeks.map((w, i) => (
               <li key={w.weekStart} style={{ ["--i" as string]: i }} className="fade-up rounded-2xl border border-line p-3">
-                <div className="flex items-center justify-between gap-2"><p className="min-w-0 truncate text-sm font-extrabold">{lang === "ar" ? w.title_ar : w.title_en}</p><span className="shrink-0 text-xs font-bold text-ink-soft">{new Date(`${w.weekStart}T12:00:00Z`).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</span></div>
+                <div className="flex items-center justify-between gap-2"><p className="min-w-0 truncate text-sm font-extrabold">{tr(w.title_ar, w.title_en)}</p><span className="shrink-0 text-xs font-bold text-ink-soft">{new Date(`${w.weekStart}T12:00:00Z`).toLocaleDateString(tr("ar-EG", "en-GB"), { day: "numeric", month: "short", timeZone: "UTC" })}</span></div>
                 <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-extrabold">
                   <span className={`rounded-full px-2.5 py-1 ${w.groupDays >= 7 ? "bg-sun-100 text-sun-600" : "bg-brand-50 text-ink-soft"}`}>{tr(`تحدي المجتمع ${w.groupDays}/٧`, `Community ${w.groupDays}/7`)}</span>
                   <span className="rounded-full bg-brand-50 px-2.5 py-1 text-ink-soft">{tr(`تحدياتي ${w.challengeDays}`, `My challenges ${w.challengeDays}`)}</span>
@@ -174,7 +174,7 @@ function Inner() {
           <ol className="mt-3 space-y-2">{(btab === "week" ? d.board : d.monthBoard).map((r) => (
             <li key={r.username} className={`card flex items-center gap-3 !p-3 ${r.username === me?.profile.username ? "!border-brand-400 !bg-brand-50" : ""}`}>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-extrabold tabular-nums ${medal[r.rank - 1] ?? "bg-canvas text-ink-soft"}`}>{r.rank}</span>
-              <div className="min-w-0 flex-1"><p className="truncate font-extrabold"><bdi dir="ltr">@{r.username}</bdi></p><div className="mt-0.5 flex items-center gap-2"><VerifiedBadge small />{r.plus && <PlusBadge />}{r.plus && r.since && <span className="text-[11px] font-bold text-sun-600">{tr(`منذ ${sinceLabel(r.since, "ar")}`, `since ${sinceLabel(r.since, "en")}`)}</span>}{btab === "week" && <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft"><Icon name="flame" size={13} className="text-sun-500" />{r.streak}</span>}</div></div>
+              <div className="min-w-0 flex-1"><p className="truncate font-extrabold"><bdi dir="ltr">@{r.username}</bdi></p><div className="mt-0.5 flex items-center gap-2"><VerifiedBadge small />{r.plus && <PlusBadge />}{r.plus && r.since && <span className="text-[.6875rem] font-bold text-sun-600">{tr(`منذ ${sinceLabel(r.since, "ar")}`, `since ${sinceLabel(r.since, "en")}`)}</span>}{btab === "week" && <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft"><Icon name="flame" size={13} className="text-sun-500" />{r.streak}</span>}</div></div>
               <p className="text-end"><span className="block text-xl font-extrabold tabular-nums">{r.days}</span><span className="text-xs font-bold text-ink-soft">{tr("يوم", "days")}</span></p>
               {r.username !== me?.profile.username && <button className="btn-ghost btn-sm !px-2.5" disabled={cheered.includes(r.username)} onClick={() => cheer(r.username)} aria-label={tr("شجّع", "Cheer")}><Icon name="flame" size={18} className={cheered.includes(r.username) ? "text-sun-500" : ""} /></button>}
             </li>))}</ol>
@@ -202,7 +202,7 @@ function Inner() {
             <h3 className="mb-1 font-extrabold">{tr("أمثلة من فريق Healthy", "Examples from the Healthy team")}</h3>
             <p className="muted mb-3">{tr("دي وجبات من كتالوجنا (مش من مستخدمين). وصفاتك المنشورة هتظهر هنا مع الناس.", "These are meals from our catalogue, not from users. Recipes you publish will appear here with everyone else's.")}</p>
             <ul className="space-y-2.5">{d.examples!.map((m) => (
-              <li key={m.id}><a href={`/meals/${m.id}`} className="card flex items-center gap-3 !p-3.5"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><Icon name="utensils" size={22} /></span><span className="min-w-0 flex-1"><span className="block truncate font-extrabold">{lang === "ar" ? m.name_ar : m.name_en}</span><span className="muted block">{m.calories} {tr("سعرة", "kcal")} · {m.protein_g} {tr("جم بروتين", "g protein")} · {m.time_min} {tr("د", "min")}</span></span><span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-700">{tr("مثال", "Example")}</span></a></li>
+              <li key={m.id}><a href={`/meals/${m.id}`} className="card flex items-center gap-3 !p-3.5"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><Icon name="utensils" size={22} /></span><span className="min-w-0 flex-1"><span className="block truncate font-extrabold">{tr(m.name_ar, m.name_en)}</span><span className="muted block">{m.calories} {tr("سعرة", "kcal")} · {m.protein_g} {tr("جم بروتين", "g protein")} · {m.time_min} {tr("د", "min")}</span></span><span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[.6875rem] font-extrabold text-brand-700">{tr("مثال", "Example")}</span></a></li>
             ))}</ul>
           </div>
         )}

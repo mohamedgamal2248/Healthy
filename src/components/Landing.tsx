@@ -13,6 +13,7 @@ import { PLUS_TRIAL_DAYS } from "@/config/pricing";
 export function Landing({ items, trial, meal, challenge, sample, mealCount }: { items: PriceItem[]; trial: number; meal: Pick<MealSeed, "name_ar" | "name_en" | "calories" | "protein_g">; challenge: ChallengeSeed; sample: SampleWeekData; mealCount: number }) {
   const { tr, lang, me, signIn, signingIn, devSignIn } = useApp();
   const plus = items.find((i) => i.key === "plan_monthly");
+  const week = items.find((i) => i.key === "plan_weekly");
   const steps = [
     { icon: "check", ar: "تحدي كل يوم", en: "A challenge every day", d_ar: "٣ تحديات صغيرة تبني عادة صحية وتحافظ على سلسلتك.", d_en: "Three small challenges that build habits and keep your streak alive." },
     { icon: "utensils", ar: "وجبات مصرية رخيصة", en: "Affordable meals", d_ar: "فطار وغدا وعشا من فول وعدس وبيض وقريش، بالسعرات والبروتين.", d_en: "Breakfast, lunch and dinner from foul, lentils, eggs and cottage cheese, with calories and protein." },
@@ -24,7 +25,7 @@ export function Landing({ items, trial, meal, challenge, sample, mealCount }: { 
       <section className="relative -mx-4 overflow-hidden bg-gradient-to-b from-brand-100 via-brand-50 to-canvas px-4 pb-10 pt-8 sm:pt-14">
         <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-extrabold text-brand-700 shadow-sm"><Icon name="shieldCheck" size={16} />{tr("لبايونيرز Pi", "For Pi Pioneers")}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-sm font-extrabold text-brand-700 shadow-sm"><Icon name="shieldCheck" size={16} />{tr("لبايونيرز Pi", "For Pi Pioneers")}</span>
             <h1 className="mt-4 text-4xl font-extrabold leading-[1.25] text-brand-900 sm:text-5xl">{tr("صحتك تبدأ بتحدي صغير كل يوم", "Your health starts with one small challenge a day")}</h1>
             <p className="mt-4 max-w-xl text-lg font-semibold text-ink-soft">{tr("تحديات يومية، وجبات صحية من مكونات رخيصة، وHealthy AI ونظام غذائي شخصي. ادفع بـ Pi فقط لما تحتاج الخدمات المدفوعة.", "Daily challenges, healthy meals from affordable ingredients, Healthy AI for meals, workouts and challenges, and a personal diet plan. Pay with Pi only when you want the paid services.")}</p>
             <div className="mt-6 flex flex-wrap gap-3">
@@ -45,7 +46,7 @@ export function Landing({ items, trial, meal, challenge, sample, mealCount }: { 
               <img src="/foul-balady-640.webp" srcSet="/foul-balady-640.webp 640w, /foul-balady-1200.webp 1200w" sizes="(min-width: 480px) 448px, 100vw" width={640} height={480} fetchPriority="high" alt={tr("طبق فول مدمس بالليمون ورغيف عيش بلدي", "A bowl of foul medames with lemon and a baladi loaf")} className="aspect-[4/3] w-full object-cover" />
               <div className="space-y-2 p-4">
                 <p className="text-xs font-extrabold text-brand-700">{tr("فطار مألوف، بأرقام واضحة", "A familiar breakfast, with clear numbers")}</p>
-                <p className="text-lg font-extrabold leading-snug">{lang === "ar" ? meal.name_ar : meal.name_en}</p>
+                <p className="text-lg font-extrabold leading-snug">{tr(meal.name_ar, meal.name_en)}</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-ink-soft">
                   <span className="inline-flex items-center gap-1"><Icon name="flame" size={15} className="text-sun-500" />{lang === "ar" ? meal.calories.toLocaleString("ar-EG") : meal.calories} {tr("سعرة", "kcal")}</span>
                   <span className="inline-flex items-center gap-1"><Icon name="bolt" size={15} className="text-brand-600" />{lang === "ar" ? meal.protein_g.toLocaleString("ar-EG") : meal.protein_g} {tr("جم بروتين", "g protein")}</span>
@@ -69,12 +70,13 @@ export function Landing({ items, trial, meal, challenge, sample, mealCount }: { 
                 {[tr(`٣ تحديات صغيرة، مثل: ${challenge.title_ar}`, `Three small challenges, like: ${challenge.title_en}`), tr(`${mealCount.toLocaleString("ar-EG")} وجبة بالسعرات والبروتين والخطوات`, `${mealCount} meals with calories, protein and steps`), tr("يوميات الأكل وتتبّع المياه والوزن", "Food diary, water and weight tracking")].map((b) => <li key={b} className="flex gap-2"><Icon name="check" size={16} className="mt-1 shrink-0 text-brand-600" />{b}</li>)}
               </ul>
             </div>
-            <div className="card !border-sun-400 bg-gradient-to-br from-sun-50 to-white">
+            <div className="card !border-sun-400 bg-gradient-to-br from-sun-50 to-card">
               <p className="text-sm font-extrabold text-sun-600">Healthy Plus</p>
               <ul className="mt-3 space-y-2 text-sm font-semibold">
                 {[tr("وجبات ٧ أيام على مقاس هدفك وجسمك", "Seven days of meals sized to your goal and body"), tr("قائمة مشتريات جاهزة لكل أسبوع", "A ready shopping list for each week"), tr(`${plus?.credits.toLocaleString("ar-EG") ?? "٦٠"} طلب Healthy AI وتقرير أسبوعي`, `${plus?.credits ?? 60} Healthy AI requests and a weekly report`)].map((b) => <li key={b} className="flex gap-2"><Icon name="check" size={16} className="mt-1 shrink-0 text-sun-600" />{b}</li>)}
               </ul>
               {plus && <p className="mt-4 text-2xl font-extrabold tabular-nums">{plus.pricePi} Pi <span className="text-sm font-bold text-ink-soft">/ {tr("٣٠ يومًا، دفعة واحدة", "30 days, one payment")}</span></p>}
+              {week && <p className="muted mt-1">{tr(`أو أسبوع واحد بـ ${week.pricePi} Pi`, `Or one week for ${week.pricePi} Pi`)}</p>}
               <p className="muted mt-2">{tr(`أكمل تحدي ٧ أيام وجرّبه ${PLUS_TRIAL_DAYS.toLocaleString("ar-EG")} أيام مجانًا.`, `Finish the 7-day challenge and try it free for ${PLUS_TRIAL_DAYS} days.`)}</p>
             </div>
           </div>

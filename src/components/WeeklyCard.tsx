@@ -20,7 +20,7 @@ export function WeeklyCard({ streak, doneToday }: { streak: number; doneToday: b
   const c = weekCycle(streak, doneToday);
   const plus = !!me?.balances?.planActive;
   return (
-    <section className={`card space-y-3 ${plus ? "!border-sun-400 bg-gradient-to-br from-sun-50 via-white to-sun-100" : ""}`}>
+    <section className={`card space-y-3 ${plus ? "!border-sun-400 bg-gradient-to-br from-sun-50 via-card to-sun-100" : ""}`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="h2 flex flex-wrap items-center gap-2">{tr("أسبوعي", "My week")}{plus && <><bdi dir="ltr" className="text-sm font-bold text-ink-soft">@{me?.profile.username}</bdi><PlusBadge /></>}</h2>
         {c.weeks > 0 && <span className="rounded-full bg-sun-50 px-3 py-1 text-xs font-extrabold text-sun-600">{tr(`أسابيع مكتملة: ${c.weeks}`, `Weeks completed: ${c.weeks}`)}</span>}

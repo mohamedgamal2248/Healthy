@@ -8,7 +8,7 @@ Healthy turns healthy living into a small daily habit: three short challenges a 
 - Open in Pi Browser: <https://healthai4171.pinet.com> (the app's PiNet URL)
 - Demo video (2 min 36 s): <https://youtube.com/shorts/BwIgKIPTxsc>
 - Web host: <https://healthy-ai-app.vercel.app>
-- Languages: English (default) and Arabic with full RTL support
+- Languages: English (default), Arabic with full RTL support, and Simplified Chinese (chosen automatically on a Chinese phone)
 - License: [PiOS](./LICENSE) (Pi Open Source)
 
 > Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.
@@ -17,12 +17,12 @@ Healthy turns healthy living into a small daily habit: three short challenges a 
 
 | | |
 |---|---|
-| **What it is** | A bilingual (Arabic / English) health-habit app: three small daily challenges, a food diary, affordable Egyptian meals, a weekly diet plan and AI tools. |
+| **What it is** | A health-habit app in English, Arabic and Simplified Chinese: three small daily challenges, a food diary, affordable Egyptian meals, a weekly diet plan and AI tools. |
 | **Who it is for** | Pi Pioneers in Egypt and the Arab world who want to eat better and build one small habit a day, on a normal budget. |
 | **The problem** | Diet plans are expensive, foreign apps don't know Egyptian food, and counting calories takes real effort. |
 | **How Pi is used** | Sign-in with Pi only (no email or password), verified on the server. AI credits and a monthly plan are paid in Pi (user-to-app), verified with the Pi API before anything is granted. Community features use badges and rankings only, never Pi prizes or fees. |
 | **Demo video** | <https://youtube.com/shorts/BwIgKIPTxsc> (2 min 36 s, public) |
-| **Free and paid** | Free: daily challenges, 226 meals, food diary, tracking. Healthy Plus (Pi, 30 days, no auto-renewal): a personal 7-day meal plan with a shopping list, 60 AI requests and a weekly report. The welcome screen shows a sample week before anyone pays. |
+| **Free and paid** | Free: daily challenges, 226 meals, food diary, tracking. Healthy Plus (Pi, 30 days or one week, no auto-renewal): a personal 7-day meal plan with a shopping list, AI requests and a weekly report. The welcome screen shows a sample week before anyone pays. |
 | **Your data** | Health details are optional. Nothing goes to the AI provider until the person has read what is sent and agreed; declared conditions stay out unless they switch them on. |
 | **Open it** | In Pi Browser: <https://healthai4171.pinet.com> |
 
@@ -36,6 +36,18 @@ Healthy turns healthy living into a small daily habit: three short challenges a 
 | Keep health details optional, and explain what the AI provider receives | A consent sheet before the first AI request names the provider and lists what is sent and what never is. Sharing conditions is a separate switch, off by default. Agreement can be withdrawn in the profile. See [Privacy of AI requests](#privacy-of-ai-requests). |
 | Show how a purchase opens the paid plan | After the server verifies the payment, the sheet becomes a receipt (amount, active until, "Build my weekly plan") that leads straight to the plan. |
 | Offer a next-week plan after the 7-day challenge and track who continues | On day 7 the Today page offers the next seven days around one focus (water, movement or food). The admin dashboard shows how many finished, saw it, chose it and **actually completed a challenge** in that week. See [Next week](#next-week-after-the-7-day-challenge). |
+
+### December 2026: what real usage told us
+
+Aggregated numbers (no personal data) showed where Pioneers stopped, and each point has an answer in the app:
+
+| What we saw | What changed |
+|---|---|
+| Very few newcomers finished a first challenge: a form filled the screen and the challenges sat far below it | Today opens on **one easy challenge** with one button. The goal question comes after the first success. People coming back after a break get the same fresh start. |
+| Purchases stopped half way and nobody knew why | Each failing step is recorded with the wallet's own message (`hl_payment_events`, admin card "Payment attempts"). The pay sheet shows where the payment is, offers a clean restart when the wallet is silent, and **Continue payment** appears on Today. A 7-day Healthy Plus makes the first purchase smaller. |
+| Most clocks were on a Chinese time zone, while the app spoke English and Arabic | Simplified Chinese everywhere, and the regional menu follows the clock before the country of the connection. |
+| Reminders kept going to people who had left | Daily for active people, weekly from day 7 with a "fresh start" message, none after 28 days (`hl_reminder_due`). |
+| The group challenge worked because it was one tap | It is on Today, joined and checked in with one tap. |
 
 ---
 
@@ -69,11 +81,13 @@ Healthy turns healthy living into a small daily habit: three short challenges a 
 | **Food diary** | "My day": calorie ring and protein / carbs / fat rings against the daily goal; log from the catalogue, a photo analysis or manually; repeat a recent meal in one tap; water in one tap. Catalogue, AI and repeated items are resolved on the server. |
 | **Next-week plan** | After seven days in a row, one focus for the next seven days with a day-by-day preview; each day then includes one matching challenge. Finishing the starter challenge also opens Healthy Plus free for 7 days (once per account, no credits). |
 | **Streak protection** | One missed day is forgiven automatically (a "freeze" that recharges after 7 days). |
-| **Meal catalogue** | 226 meals (breakfast, lunch, dinner): 70 Egyptian and 156 international, with calories, protein, ingredients and steps. Filters by cuisine, type and health tags. |
+| **Languages** | English, Arabic and Simplified Chinese: screens, all 226 meals, notifications and Healthy AI answers. The Chinese dictionary (`src/i18n/`) is downloaded only when it is used, and `npm run i18n:check` lists any text without a Chinese line. |
+| **Display** | Light, dark or device theme and three text sizes, kept on the device. |
+| **Meal catalogue** | 226 meals (breakfast, lunch, dinner): 70 Egyptian and 156 international, with an illustrative photo, calories, protein, ingredients and steps, shown a page at a time. Filters by cuisine, type and health tags. |
 | **"I have these ingredients"** | Pick what is in the kitchen and see meals that are ready now, then meals missing one or two items. Free, no credits. |
 | **Healthy AI** | Meal, workout, 7-day challenge, **"from my fridge"** (photo or typed ingredients, three meal ideas) and **photo analysis** (calorie, protein, carbs and fat estimate with ranges). One credit per request, refunded automatically on failure. Free one-tap changes after a result (cheaper, no meat, fewer calories, more protein, quicker, swap an ingredient; easier / harder / shorter workouts). |
 | **AI preferences** | Allergies and disliked foods (enforced again on the output), people cooked for, fitness level, equipment and joints to go easy on. All optional; the ones a person adds are sent with their requests, after consent. |
-| **Diet plan** | Weekly plan from weight, height, age, goal, activity and declared conditions, built from the person's regional menu (affordable Egyptian meals by default). Every day lands within ±5% of the calorie target with realistic portions (¾ to 1½ servings); high targets are completed with simple Egyptian snacks instead of oversized plates, and protein is kept near 1.4-1.8 g per kg. Weekly adjustment from logged weight. Water target and shopping list. |
+| **Diet plan** | Weekly plan from weight, height, age, goal, activity and declared conditions, built from the person's regional menu (affordable Egyptian meals by default). Every day lands within ±5% of the calorie target with realistic portions (¾ to 1½ servings); high targets are completed with simple Egyptian snacks instead of oversized plates, and protein is kept near 1.4-1.8 g per kg. Weekly adjustment from logged weight. Water target and shopping list. Any meal can be swapped for another that fits with one tap (free, no AI). |
 | **Progress** | Weight log, habit log, calorie average over fully logged days, weekly report with a short AI-written insight (plan subscribers, no credit), and a **Share** button that sends a short text with the app's PiNet link (the device's own share sheet, or copy). No images and no platform-specific buttons. |
 | **Community** | 7-day challenge with a friend (invite link), weekly group challenge, weekly and monthly leaderboards, two teams, shared recipes with likes and saves, referrals. Reputation and badges only; member counts and ranks stay hidden until a group has five members. |
 | **Wallet** | Credit balance, plan expiry, purchase history. |
@@ -184,7 +198,7 @@ Items are a monthly plan (30 days, no auto-renewal) and two credit packs. Prices
 
 ## Reminders at your own hour
 
-Each person chooses a reminder hour in their profile (default 17:00 local time). An hourly **database scheduler** (Supabase `pg_cron` + `pg_net`, see [`supabase/scheduler.sql`](./supabase/scheduler.sql)) calls `/api/cron/reminders` with a dedicated `SCHEDULER_SECRET`; Vercel Cron remains as a daily fallback. The SQL function `hl_claim_reminders` atomically claims people whose local hour is now and who have not done a challenge, so overlapping or repeated runs can never send twice. Plans ending within 3 days get one notice per expiry date (`hl_claim_expiry_notices`). The text is built from the person's real day: calories and protein left ("600 kcal left today"), a nudge to log the first meal, or the plain challenge reminder when they are at their goal or have no data; it never shames. Delivery uses the Pi Notification Center and Web Push, both with high priority.
+Each person chooses a reminder hour in their profile (default 17:00 local time). People who stop visiting hear from us less and less: every day for the first 3 days away (14 for those who picked their own hour), then once a week, and nothing after 28 days. An hourly **database scheduler** (Supabase `pg_cron` + `pg_net`, see [`supabase/scheduler.sql`](./supabase/scheduler.sql)) calls `/api/cron/reminders` with a dedicated `SCHEDULER_SECRET`; Vercel Cron remains as a daily fallback. The SQL function `hl_claim_reminders` atomically claims people whose local hour is now and who have not done a challenge, so overlapping or repeated runs can never send twice. Plans ending within 3 days get one notice per expiry date (`hl_claim_expiry_notices`). The text is built from the person's real day: calories and protein left ("600 kcal left today"), a nudge to log the first meal, or the plain challenge reminder when they are at their goal or have no data; it never shames. Delivery uses the Pi Notification Center and Web Push, both with high priority.
 
 ## Installable app and reminders (PWA)
 
@@ -231,6 +245,7 @@ All objects are prefixed `hl_`. Migrations are in [`supabase/migrations`](./supa
 | Table | Purpose |
 |---|---|
 | `hl_profiles` | One row per Pioneer: Pi identity, health profile, AI preferences and AI consent, language, timezone, session version |
+| `hl_payment_events` | Why a payment stopped: step, message and browser version (server only, kept 90 days) |
 | `hl_food_log`, `hl_push_subscriptions` | Food diary entries (calories, protein, carbs, fat) and Web Push subscriptions |
 | `hl_challenges`, `hl_user_challenges`, `hl_streaks`, `hl_badges` | Daily challenges, streaks, badges |
 | `hl_week_offers` | Next-week offer per finished week: seen, answer, focus, start day |

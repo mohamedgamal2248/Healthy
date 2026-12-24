@@ -6,14 +6,15 @@ import { clearGetCache, prefetchRoute } from "@/lib/useGet";
 import { canUsePiSdk, inPiContext, piSignIn } from "@/lib/pi-client";
 import { isAndroidChrome, piBrowserUrl } from "@/lib/pi-handoff";
 import { startPiOAuth } from "@/lib/pi-oauth";
+import { isLang, prefersSimplifiedChinese, type Lang } from "@/lib/lang";
 
-export type Lang = "ar" | "en";
-export type Balances = { plan: number; pack: number; trial: number; total: number; planExpiresAt: string | null; planActive: boolean; plusTrial?: boolean };
+export type { Lang };
+export type Balances = { plan: number; pack: number; trial: number; total: number; planExpiresAt: string | null; planActive: boolean; plusTrial?: boolean; planWeekly?: boolean };
 export type Me = {
   profile: {
     username: string; kyc_verified: boolean; age: number | null; sex: "male" | "female" | null; weight_kg: number | null; height_cm: number | null;
     goal: "lose" | "gain" | "maintain" | null; activity: "low" | "medium" | "high" | null; conditions: string[];
-    disclaimer_accepted_at: string | null; language: Lang; timezone: string; leaderboard_visible: boolean; notify_pi?: boolean; notify_news?: boolean; notify_events?: boolean; plan_autolog?: boolean; reminder_hour?: number; accent?: string | null; avatar?: string | null; plus_since?: string | null;
+    disclaimer_accepted_at: string | null; language: Lang; language_set_at?: string | null; timezone: string; leaderboard_visible: boolean; notify_pi?: boolean; notify_news?: boolean; notify_events?: boolean; plan_autolog?: boolean; reminder_hour?: number; accent?: string | null; avatar?: string | null; plus_since?: string | null;
     weight_date?: string | null; plan_premium?: boolean; menu_region?: string | null; home_region?: string; allergies?: string[]; dislikes?: string | null; equipment?: string[]; fitness_level?: "beginner" | "intermediate" | "advanced" | null; avoid_joints?: string[]; household?: number | null;
     ai_consent_at?: string | null; ai_share_health?: boolean;
   };
@@ -67,7 +68,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const l = localStorage.getItem("healthy.lang");
-      if (l === "ar" || l === "en") setLangState(l);
+      if (isLang(l)) setLangState(l);
+      else if (prefersSimplifiedChinese(navigator.languages ?? [navigator.language])) setLangState("zh"); // a guess, until the person picks
     } catch {}
   }, []);
   // Invite links look like /?ref=username: remember the inviter until the user signs in.
@@ -80,7 +82,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, []);
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
   // Healthy Plus accent colour: remembered on this device so the first paint already has it, and always taken from the account once known.
@@ -97,7 +99,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch { /* storage can be blocked */ }
   }, [me, ready]);
 
-  const tr = useCallback((ar: string, en: string) => (lang === "ar" ? ar : en), [lang]);
+  // Simplified Chinese is a dictionary over the English texts, downloaded only when it is needed; until it arrives the English text shows.
+  const [zh, setZh] = useState<((en: string) => string | null) | null>(null);
+  useEffect(() => {
+    if (lang !== "zh" || zh) return;
+    let alive = true;
+    Promise.all([import("@/i18n/zh"), import("@/i18n/zh-ui"), import("@/i18n/zh-meals")])
+      .then(([m, ui, meals]) => { if (alive) { const find = m.makeZh(ui.ZH_UI, meals.ZH_MEALS); setZh(() => find); } })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [lang, zh]);
+  const tr = useCallback((ar: string, en: string) => (lang === "ar" ? ar : lang === "zh" && zh && en ? zh(en) ?? en : en), [lang, zh]);
 
   const toast = useCallback((msg: string, kind: "ok" | "err" = "ok") => {
     const id = ++seq.current;
@@ -105,7 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
   }, []);
 
-  const errMsg = useCallback((e: unknown) => (e instanceof ApiError ? (lang === "ar" ? e.ar : e.en) : lang === "ar" ? "حدث خطأ. حاول مرة أخرى." : "Something went wrong. Please try again."), [lang]);
+  const errMsg = useCallback((e: unknown) => (e instanceof ApiError ? tr(e.ar, e.en) : tr("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Please try again.")), [tr]);
 
   const refresh = useCallback(async () => {
     if (!getToken()) {
@@ -117,7 +129,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const m = await api<Me>("/me");
       setMe(m);
       try {
-        if (!localStorage.getItem("healthy.lang") && (m.profile.language === "ar" || m.profile.language === "en")) setLangState(m.profile.language);
+        if (!localStorage.getItem("healthy.lang") && isLang(m.profile.language)) {
+          // A language picked on another device wins. Without any choice yet, a Chinese phone gets Chinese (screens and notifications).
+          const guess = !m.profile.language_set_at && m.profile.language === "en" && prefersSimplifiedChinese(navigator.languages ?? [navigator.language]);
+          setLangState(guess ? "zh" : m.profile.language);
+          if (guess) api("/me", { method: "PATCH", body: { language: "zh", language_auto: true } }).catch(() => {});
+        }
       } catch {}
       setReady(true);
       return m;

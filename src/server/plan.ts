@@ -1,11 +1,12 @@
 import { db, must } from "./supabase";
 import { E, HttpError } from "./http";
-import type { Auth } from "./auth";
+import type { Auth, Profile } from "./auth";
+import { makeZh } from "@/i18n/zh";
 import { addDays, weekStart } from "@/lib/dates";
 import { weeklyInsight } from "./ai/extra";
 import { dailyTarget } from "./food";
 import { bmr, dailyCalories, dailyWaterCups, weeklyAdjustment, type Goal, type Activity, type Sex } from "@/lib/nutrition";
-import { buildWeekPlan, inDefaultPool, MAX_SERV, planPool, rebalanceDay, requiredTags, type PlanMealRef, type PlanDay } from "@/lib/planner";
+import { buildWeekPlan, inDefaultPool, MAX_SERV, planPool, rebalanceDay, requiredTags, swapSlot, type PlanMealRef, type PlanDay } from "@/lib/planner";
 import { MEAL_SEEDS } from "@/data/meals";
 import { homeRegion } from "@/lib/region";
 import { hasActivePlan, refundCredit, spendCredit } from "./credits";
@@ -21,7 +22,7 @@ import { ensureSeeded } from "./seed";
 
 export type StoredPlan = {
   id: string; week_start: string; daily_calorie_target: number; daily_water_target: number; adjustment_kcal: number; created_at: string;
-  plan: { days: PlanDay[]; notes: { gaps_unfilled: number; ai_filled: number; balanced?: boolean; version?: number; region?: string; /** Slots left empty because the person has not agreed to AI requests. */ ai_consent_needed?: boolean } };
+  plan: { days: PlanDay[]; notes: { gaps_unfilled: number; ai_filled: number; balanced?: boolean; version?: number; region?: string; /** Slots left empty because the person has not agreed to AI requests. */ ai_consent_needed?: boolean; /** Meals each slot already showed when the person swapped it. */ swaps?: Record<string, string[]> } };
 };
 
 type Weight = { weight_kg: number; logged_date: string; is_official: boolean; created_at: string };
@@ -37,6 +38,39 @@ export async function planForWeek(username: string, week: string): Promise<Store
 /** The current plan plus safety text for the user's declared conditions. */
 export function planSafety(conditions: string[]) {
   return { cautions: cautionsFor(conditions), doctor_note: hasMedicalFlag(conditions) ? { ar: DOCTOR_NOTE_AR, en: DOCTOR_NOTE_EN } : null };
+}
+
+/** The meals this person's plan may use: their regional (or full) pool without anything they are allergic to or dislike. */
+async function mealPool(p: Profile) {
+  const all = must(await db().from("hl_meals").select("id,meal_type,name_ar,name_en,calories,protein_g,tags,cuisine,region,ingredients,ingredients_en,ingredient_keys").eq("active", true)) as (PlanMealRef & { ingredients_en?: { item: string }[] | null })[];
+  const prefs = prefsFromProfile(p);
+  // Foods typed in Chinese are matched against the Chinese names of the same meals and ingredients.
+  const zh = /\p{Script=Han}/u.test(prefs.dislikes) ? makeZh((await import("@/i18n/zh-meals")).ZH_MEALS) : null;
+  const exclude = (text: string) => !!violatesPrefs(text, prefs);
+  const chinese = (parts: string[]) => (zh ? parts.map((x) => zh(x) ?? "").join(" ") : "");
+  const mealText = (m: (typeof all)[number]) => `${m.name_ar} ${m.name_en} ${(m.ingredients ?? []).map((i) => i.item).join(" ")} ${(m.ingredient_keys ?? []).join(" ")} ${chinese([m.name_en, ...(m.ingredients_en ?? []).map((i) => i.item)])}`;
+  const meals = planPool(all, !!(p as { plan_premium?: boolean }).plan_premium, homeRegion(p)).filter((m) => !exclude(mealText(m)));
+  return { prefs, exclude, meals };
+}
+
+/** Swap one meal of the plan for another that fits (Healthy Plus, no credit, no AI). Days that already passed stay as they were. */
+export async function swapPlanMeal(a: Auth, which: "current" | "next", date: string, index: number): Promise<StoredPlan> {
+  if (!(await hasActivePlan(a.username))) throw E.needPlan();
+  const week = which === "next" ? addDays(weekStart(a.today), 7) : weekStart(a.today);
+  const plan = await planForWeek(a.username, week);
+  const dayIndex = plan?.plan.days.findIndex((d) => d.date === date) ?? -1;
+  if (!plan || dayIndex < 0 || !plan.plan.days[dayIndex].slots[index]) throw E.notFound();
+  if (date < a.today) throw E.bad("هذا اليوم انتهى. بدّل وجبات اليوم أو الأيام القادمة.", "That day has passed. Swap a meal of today or a coming day.");
+  const { exclude, meals } = await mealPool(a.profile);
+  const slot = plan.plan.days[dayIndex].slots[index];
+  const key = `${date}:${index}`;
+  const swaps = plan.plan.notes.swaps ?? {};
+  const seen = [...(swaps[key] ?? []), ...(slot.meal_id ? [slot.meal_id] : [])];
+  const id = swapSlot(plan.plan.days, dayIndex, index, { meals, calorieTarget: plan.daily_calorie_target, conditions: a.profile.conditions, exclude, tried: seen });
+  if (!id) throw E.bad("لا توجد وجبة بديلة تناسب تفضيلاتك الآن.", "No other meal fits your preferences right now.");
+  plan.plan.notes.swaps = { ...swaps, [key]: seen.includes(id) ? [] : seen }; // every option was shown: start the round again
+  must(await db().from("hl_diet_plans").update({ plan: plan.plan }).eq("id", plan.id).eq("username", a.username));
+  return plan;
 }
 
 async function generate(a: Auth, week: string, kind: "first" | "refresh" | "regenerate" | "fill", requestId: string | null) {
@@ -58,13 +92,9 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
   const water = dailyWaterCups(input.weightKg);
 
   await ensureSeeded(); // a deploy that grew the catalogue must not plan from the old set
-  const allMeals = must(await db().from("hl_meals").select("id,meal_type,name_ar,name_en,calories,protein_g,tags,cuisine,region,ingredients,ingredient_keys").eq("active", true)) as PlanMealRef[];
   // Default plan: the affordable Egyptian set only. International / premium meals only when the user opted in.
   // Allergies and disliked foods are honoured here too (same matcher the AI uses): a plan must never contain them.
-  const prefs = prefsFromProfile(p);
-  const exclude = (text: string) => !!violatesPrefs(text, prefs);
-  const mealText = (m: PlanMealRef) => `${m.name_ar} ${m.name_en} ${(m.ingredients ?? []).map((i) => i.item).join(" ")} ${(m.ingredient_keys ?? []).join(" ")}`;
-  const meals = planPool(allMeals, !!(p as { plan_premium?: boolean }).plan_premium, homeRegion(p)).filter((m) => !exclude(mealText(m)));
+  const { prefs, exclude, meals } = await mealPool(p);
   // "Regenerate" must give a genuinely different plan: a new seed (version + 1) and a preference for meals the current plan does not use.
   const version = kind === "regenerate" && current ? (current.plan.notes?.version ?? 0) + 1 : kind === "fill" ? current?.plan.notes?.version ?? 0 : 0;
   const avoid = kind === "regenerate" && current ? current.plan.days.flatMap((d) => d.slots.filter((x) => x.type !== "snack" && x.meal_id).map((x) => x.meal_id as string)) : undefined;
@@ -84,7 +114,7 @@ async function generate(a: Auth, week: string, kind: "first" | "refresh" | "rege
       const tracked = await trackUsage(
         () => Promise.allSettled(
           built.gaps.slice(0, 4).map((g) =>
-            generateRecipe(`وصفة ${typeAr[g.type]} بحوالي ${g.kcal} سعرة حرارية${need.includes("low_salt") ? "، قليلة الملح" : ""}${need.includes("diabetes_friendly") ? "، بدون سكر مضاف وقليلة النشويات المكررة" : ""}`, { ...aiPerson(p), lang: p.language === "en" ? "en" : "ar", prefs }),
+            generateRecipe(`وصفة ${typeAr[g.type]} بحوالي ${g.kcal} سعرة حرارية${need.includes("low_salt") ? "، قليلة الملح" : ""}${need.includes("diabetes_friendly") ? "، بدون سكر مضاف وقليلة النشويات المكررة" : ""}`, { ...aiPerson(p), lang: p.language, prefs }),
           ),
         ),
         budget,
@@ -232,7 +262,7 @@ async function aiInsight(a: Auth, week: string, r: Awaited<ReturnType<typeof bui
     const { result } = await trackUsage(() => weeklyInsight({
       goal: aiPerson(a.profile).goal, days_logged: days.size, avg_kcal: days.size ? Math.round(sum("calories") / days.size) : null, avg_protein_g: days.size ? Math.round(sum("protein_g") / days.size) : null,
       target_kcal: target, challenges_done: r.challenges_completed, avg_water_cups: r.avg_water, weight_change_kg: a.profile.ai_share_health ? r.weight_change : null, streak: r.streak,
-    }, a.profile.language === "en" ? "en" : "ar"), 30_000);
+    }, a.profile.language), 30_000);
     return { insight: result, insight_at: new Date().toISOString() };
   } catch { return prior?.insight ? { insight: prior.insight, insight_at: prior.insight_at } : {}; }
 }

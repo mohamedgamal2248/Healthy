@@ -29,7 +29,7 @@ export function PageSkeleton() {
 export function VerifiedBadge({ small }: { small?: boolean }) {
   const { tr } = useApp();
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full bg-brand-50 font-bold text-brand-700 ${small ? "px-1.5 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"}`} title={tr("باي بايونير موثّق (KYC)", "KYC-verified Pioneer")}>
+    <span className={`inline-flex items-center gap-1 rounded-full bg-brand-50 font-bold text-brand-700 ${small ? "px-1.5 py-0.5 text-[.6875rem]" : "px-2.5 py-1 text-xs"}`} title={tr("باي بايونير موثّق (KYC)", "KYC-verified Pioneer")}>
       <Icon name="shieldCheck" size={small ? 12 : 14} />
       {tr("بايونير", "Pioneer")}
     </span>
@@ -129,8 +129,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button className="absolute inset-0 bg-ink/40" onClick={onClose} aria-label="close" />
-      <div className="pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-3xl">
+      <button className="absolute inset-0 bg-black/50" onClick={onClose} aria-label="close" />
+      <div className="pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-card p-5 shadow-2xl sm:max-w-md sm:rounded-3xl">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="h2">{title}</h2>
           <button className="btn-ghost btn-sm !px-2" onClick={onClose} aria-label="close"><Icon name="x" /></button>
@@ -146,7 +146,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   return (
     <div className="mb-4 grid gap-1.5 rounded-2xl bg-brand-50 p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role="tablist" aria-label={label}>
       {tabs.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={`min-h-11 rounded-xl px-1 text-sm font-extrabold transition ${value === k ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft"}`}>{l}</button>
+        <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={`min-h-11 rounded-xl px-1 text-sm font-extrabold transition ${value === k ? "bg-card text-brand-800 shadow-sm" : "text-ink-soft"}`}>{l}</button>
       ))}
     </div>
   );

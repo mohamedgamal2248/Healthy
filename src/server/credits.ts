@@ -1,7 +1,7 @@
 import { db, must } from "./supabase";
 import { PLUS_TRIAL_DAYS, TRIAL_CREDITS } from "@/config/pricing";
 
-export type Balances = { plan: number; pack: number; trial: number; total: number; planExpiresAt: string | null; planActive: boolean; plusTrial: boolean };
+export type Balances = { plan: number; pack: number; trial: number; total: number; planExpiresAt: string | null; planActive: boolean; plusTrial: boolean; /** The running plan is the 7-day one (moving up to 30 days is allowed). */ planWeekly?: boolean };
 
 /** Balances are derived from the append-only ledger (expired plan credits are settled first). */
 export async function getBalances(username: string): Promise<Balances> {
@@ -12,7 +12,7 @@ export async function getBalances(username: string): Promise<Balances> {
 export function balancesFrom(row: { plan: number; pack: number; trial: number; plan_expires_at: string | null; plan_key?: string | null } | null): Balances {
   const r = row ?? { plan: 0, pack: 0, trial: 0, plan_expires_at: null, plan_key: null };
   const exp = r.plan_expires_at;
-  return { plan: r.plan, pack: r.pack, trial: r.trial, total: r.plan + r.pack + r.trial, planExpiresAt: exp, planActive: !!exp && new Date(exp).getTime() > Date.now(), plusTrial: !!exp && new Date(exp).getTime() > Date.now() && r.plan_key === "plus_trial" };
+  return { plan: r.plan, pack: r.pack, trial: r.trial, total: r.plan + r.pack + r.trial, planExpiresAt: exp, planActive: !!exp && new Date(exp).getTime() > Date.now(), plusTrial: !!exp && new Date(exp).getTime() > Date.now() && r.plan_key === "plus_trial", planWeekly: !!exp && new Date(exp).getTime() > Date.now() && r.plan_key === "plan_weekly" };
 }
 
 export async function hasActivePlan(username: string): Promise<boolean> {
@@ -35,10 +35,10 @@ export async function grantTrial(username: string): Promise<boolean> {
   return must(await db().rpc("hl_grant_trial", { p_user: username, p_credits: TRIAL_CREDITS })) as boolean;
 }
 
-/** Paid plan (not the free trial) still running: renewal opens only when it ends. */
-export async function hasPaidPlan(username: string): Promise<boolean> {
+/** The paid plan (not the free trial) still running, or null. */
+export async function paidPlanKey(username: string): Promise<string | null> {
   const row = must(await db().from("hl_subscriptions").select("expires_at,plan_key").eq("username", username).maybeSingle()) as { expires_at: string; plan_key: string } | null;
-  return !!row && row.plan_key !== "plus_trial" && new Date(row.expires_at).getTime() > Date.now();
+  return row && row.plan_key !== "plus_trial" && new Date(row.expires_at).getTime() > Date.now() ? row.plan_key : null;
 }
 
 /** Who among these people has Healthy Plus right now (paid or trial): for the small Plus badge in the community lists. */

@@ -1,6 +1,7 @@
 import { db, must } from "./supabase";
 import { E } from "./http";
 import { verifySession } from "./session";
+import type { Lang } from "@/lib/lang";
 import { DEFAULT_TZ, localDate, validTz } from "@/lib/dates";
 
 export type Profile = {
@@ -21,7 +22,9 @@ export type Profile = {
   avoid_joints: string[];
   household: number | null;
   disclaimer_accepted_at: string | null;
-  language: "ar" | "en";
+  language: Lang;
+  /** When the person picked the language themselves (null = still the default). */
+  language_set_at?: string | null;
   timezone: string;
   leaderboard_visible: boolean;
   notify_pi: boolean;

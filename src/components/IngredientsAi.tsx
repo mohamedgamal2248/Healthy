@@ -17,7 +17,7 @@ export function IngredientsAiSheet({ open, onClose, keys }: { open: boolean; onC
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const names = keys.map((k) => (lang === "ar" ? INGREDIENT_MAP[k]?.ar : INGREDIENT_MAP[k]?.en) ?? k);
+  const names = keys.map((k) => (tr(INGREDIENT_MAP[k]?.ar, INGREDIENT_MAP[k]?.en)) ?? k);
   const total = me?.balances?.total ?? 0;
   const accepted = !!me?.profile.disclaimer_accepted_at;
   const verified = !!me?.profile.kyc_verified;
@@ -26,7 +26,7 @@ export function IngredientsAiSheet({ open, onClose, keys }: { open: boolean; onC
     if (!(await ask())) return;
     setBusy(true);
     setErr(null);
-    const prompt = lang === "ar" ? `عندي المكونات دي: ${names.join("، ")}. اعمل لي وجبة صحية منها بشكل أساسي.` : `I have these ingredients: ${names.join(", ")}. Create a healthy meal using mainly these.`;
+    const prompt = tr(`عندي المكونات دي: ${names.join("، ")}. اعمل لي وجبة صحية منها بشكل أساسي.`, `I have these ingredients: ${names.join(", ")}. Create a healthy meal using mainly these.`);
     try {
       const r = await api<{ recipe: { id: string } }>("/chef", { body: { prompt: prompt.slice(0, 390), kind: "recipe", lang } });
       await refresh();

@@ -177,3 +177,10 @@ export async function myHistory(a: Auth) {
     };
   });
 }
+
+/** Has this person checked in to the weekly group challenge today? */
+export async function checkedInToday(username: string, today: string): Promise<boolean> {
+  const g = await currentGroup(today);
+  const r = await db().from("hl_group_challenge_checks").select("date", { count: "exact", head: true }).eq("group_id", g.id).eq("username", username).eq("date", today);
+  return (r.count ?? 0) > 0;
+}

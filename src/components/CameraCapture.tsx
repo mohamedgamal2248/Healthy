@@ -51,7 +51,7 @@ export function CameraCapture({ onCapture, onClose, onUnavailable }: { onCapture
       </div>
       <div className="flex items-center justify-between gap-4 bg-black px-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
         <button onClick={() => { stop(); onClose(); }} className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white" aria-label={tr("إغلاق", "Close")}><Icon name="x" size={22} /></button>
-        <button onClick={snap} disabled={!ready || busy} aria-label={tr("التقاط", "Capture")} className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-white/20 transition active:scale-90 disabled:opacity-40"><span className="h-14 w-14 rounded-full bg-white" /></button>
+        <button onClick={snap} disabled={!ready || busy} aria-label={tr("التقاط", "Capture")} className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-card bg-white/20 transition active:scale-90 disabled:opacity-40"><span className="h-14 w-14 rounded-full bg-card" /></button>
         <span className="h-12 w-12" />
       </div>
     </div>

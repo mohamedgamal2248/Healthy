@@ -138,7 +138,7 @@ export function refineWorkout(orig: Card, action: (typeof WORKOUT_REFINES)[numbe
 
 // ---------------------------------------------------------------- weekly insight
 export type WeekFacts = { goal: string | null; days_logged: number; avg_kcal: number | null; avg_protein_g: number | null; target_kcal: number | null; challenges_done: number; avg_water_cups: number | null; weight_change_kg: number | null; streak: number };
-const InsightSchema = z.object({ insight: z.string().trim().min(40).max(600) });
+const InsightSchema = z.object({ insight: z.string().trim().min(15).max(600) });
 
 export async function weeklyInsight(f: WeekFacts, lang: Lang): Promise<string> {
   const system = `أنت "الكوتش" في تطبيق Healthy. اكتب ملخصًا أسبوعيًا قصيرًا (٣ إلى ٤ جمل) لمستخدم، بصيغة المخاطب وبنبرة دافئة وإيجابية، من هذه الأرقام فقط.

@@ -23,6 +23,13 @@ export const REGION_LABEL: Record<Region, [string, string]> = {
 export const REGION_ORDER: Region[] = ["egypt", "east_asia", "usa", "india", "sea", "world"];
 
 export const isRegion = (v: unknown): v is Region => typeof v === "string" && (REGION_ORDER as string[]).includes(v) && v !== "world";
-/** The menu a user plans from: their own pick when set, otherwise the pack for their country. */
-export const homeRegion = (p: { menu_region?: string | null; country?: string | null }): Region => (isRegion(p.menu_region) ? p.menu_region : regionOfCountry(p.country));
+const BY_TZ: [RegExp, Region][] = [
+  [/^Asia\/(Shanghai|Chongqing|Harbin|Urumqi|Kashgar|Hong_Kong|Macau|Macao|Taipei|Seoul|Pyongyang|Tokyo)$/, "east_asia"],
+  [/^Asia\/(Calcutta|Kolkata|Karachi|Dhaka|Colombo|Kathmandu|Katmandu)$/, "india"],
+  [/^Asia\/(Jakarta|Pontianak|Makassar|Jayapura|Saigon|Ho_Chi_Minh|Kuala_Lumpur|Kuching|Singapore|Bangkok|Manila)$/, "sea"],
+];
+/** Asian time zones say where someone lives better than the country of the connection, which a VPN moves. Other zones say nothing (null). */
+export const regionOfTz = (tz: string | null | undefined): Region | null => BY_TZ.find(([re]) => re.test(tz ?? ""))?.[1] ?? null;
+/** The menu a user plans from: their own pick when set, then their clock's region, then the pack for their country. */
+export const homeRegion = (p: { menu_region?: string | null; country?: string | null; timezone?: string | null }): Region => (isRegion(p.menu_region) ? p.menu_region : regionOfTz(p.timezone) ?? regionOfCountry(p.country));
 export const MENU_REGIONS: Region[] = ["egypt", "east_asia", "usa", "india", "sea"];

@@ -12,7 +12,7 @@ export function EatTabs() {
     <div className="mb-4 grid grid-cols-3 gap-2 rounded-2xl bg-brand-50 p-1.5" role="tablist">
       {tabs.map((t) => {
         const on = path.startsWith(t.href);
-        return <Link key={t.href} href={t.href} role="tab" aria-selected={on} className={`flex min-h-11 items-center justify-center rounded-xl text-sm font-extrabold transition ${on ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft"}`}>{tr(t.ar, t.en)}</Link>;
+        return <Link key={t.href} href={t.href} role="tab" aria-selected={on} className={`flex min-h-11 items-center justify-center rounded-xl text-sm font-extrabold transition ${on ? "bg-card text-brand-800 shadow-sm" : "text-ink-soft"}`}>{tr(t.ar, t.en)}</Link>;
       })}
     </div>
   );

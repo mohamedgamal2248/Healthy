@@ -39,7 +39,7 @@ export function CoachThinking({ kind = "recipe", compact }: { kind?: Kind; compa
       `}</style>
       <div className="relative" style={{ width: compact ? 64 : 96, height: compact ? 64 : 96 }}>
         <svg className="cth-ring absolute inset-0 h-full w-full" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="44" fill="none" stroke="#d1fae5" strokeWidth="8" />
+          <circle cx="50" cy="50" r="44" fill="none" stroke="var(--color-brand-100)" strokeWidth="8" />
           <circle cx="50" cy="50" r="44" fill="none" stroke="#10b981" strokeWidth="8" strokeLinecap="round" strokeDasharray="70 210" />
         </svg>
         <div className="absolute flex items-center justify-center rounded-full bg-brand-50 text-brand-600" style={{ inset: compact ? 9 : 14 }}>
