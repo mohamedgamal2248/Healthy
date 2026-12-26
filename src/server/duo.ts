@@ -1,41 +1,77 @@
 import { randomBytes } from "node:crypto";
+import { after } from "next/server";
 import { db, must } from "./supabase";
 import { E } from "./http";
 import type { Auth } from "./auth";
 import { addDays, dayNumber } from "@/lib/dates";
 import { sharedStreak } from "@/lib/duo-streak";
-import { duoNudgeText, duoRenewText, duoTurnText } from "@/lib/reminder";
+import { duoJoinedText, duoNudgeText, duoRenewText, duoTurnText } from "@/lib/reminder";
+import { INVITE_MAX_FRIENDS, INVITE_VALID_DAYS, readInviteCode } from "@/config/invite";
 import { notifyEvent } from "./events";
+import { claimReferral } from "./referral";
 
 export const DUO_DAYS = 7;
-const INVITE_VALID_DAYS = 7;
-const MAX_OPEN_PER_WEEK = 3;
+/** An open invite is handed out again while it still has at least this many days left. */
+const REUSE_MIN_DAYS_LEFT = 7;
+/** Pairs stay on the page this long after they started. */
+const LIST_DAYS = 14;
 
 type Duo = { id: string; code: string; inviter: string; invitee: string | null; start_date: string; created_at: string; chain_start: string | null; auto_renew: boolean; renewed_from: string | null };
 
-/** 10 characters from an unambiguous alphabet: unguessable enough for a 7-day invite, easy to read out. */
+/** 10 characters from an unambiguous alphabet: unguessable enough for a 30-day invite, easy to read out. */
 const newCode = () => Array.from(randomBytes(10), (b) => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[b % 31]).join("");
 
+const ageMs = (d: Pick<Duo, "created_at">) => Date.now() - new Date(d.created_at).getTime();
+const expired = (d: Pick<Duo, "created_at">) => ageMs(d) > INVITE_VALID_DAYS * 86400_000;
+
+/** My invite link. One open invite is enough because several friends can use it, so an open one is returned again. */
 export async function createDuo(a: Auth): Promise<{ code: string }> {
-  const since = new Date(Date.now() - 7 * 86400_000).toISOString();
-  const open = (await db().from("hl_duos").select("id", { count: "exact", head: true }).eq("inviter", a.username).is("renewed_from", null).gte("created_at", since)).count ?? 0;
-  if (open >= MAX_OPEN_PER_WEEK) throw E.bad("وصلت للحد الأسبوعي من دعوات التحدي.", "You reached this week's limit of challenge invites.");
+  const since = new Date(Date.now() - (INVITE_VALID_DAYS - REUSE_MIN_DAYS_LEFT) * 86400_000).toISOString();
+  const open = must(await db().from("hl_duos").select("code").eq("inviter", a.username).is("invitee", null).gte("created_at", since).order("created_at", { ascending: false }).limit(1)) as { code: string }[];
+  if (open[0]) return { code: open[0].code };
   const code = newCode();
   must(await db().from("hl_duos").insert({ code, inviter: a.username, start_date: a.today, chain_start: a.today }));
   return { code };
 }
 
+const findInvite = async (code: string) => must(await db().from("hl_duos").select("*").eq("code", code).maybeSingle()) as Duo | null;
+
+export type InviteInfo = { state: "open" | "expired" | "unknown"; inviter: string | null };
+/** What an invite link shows before signing in: only the inviter's username and whether the link still works. */
+export async function inviteInfo(raw: string): Promise<InviteInfo> {
+  const code = readInviteCode(raw);
+  const d = code ? await findInvite(code) : null;
+  if (!d) return { state: "unknown", inviter: null };
+  const p = must(await db().from("hl_profiles").select("deleted_at").eq("username", d.inviter).maybeSingle()) as { deleted_at: string | null } | null;
+  if (!p || p.deleted_at) return { state: "unknown", inviter: null };
+  return expired(d) ? { state: "expired", inviter: null } : { state: "open", inviter: d.inviter };
+}
+
+export async function markInviteOpened(raw: string): Promise<void> {
+  const code = readInviteCode(raw);
+  if (code) await db().from("hl_duos").update({ opened_at: new Date().toISOString() }).eq("code", code).is("opened_at", null);
+}
+
+/** Accept an invite. The first friend takes the invite itself; the next ones get their own 7-day pair with the same inviter. */
 export async function joinDuo(a: Auth, rawCode: string): Promise<{ joined: boolean }> {
-  const code = rawCode.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6,24}$/.test(code)) throw E.bad();
-  const d = must(await db().from("hl_duos").select("*").eq("code", code).maybeSingle()) as Duo | null;
-  if (!d || Date.now() - new Date(d.created_at).getTime() > INVITE_VALID_DAYS * 86400_000) throw E.notFound();
+  const code = readInviteCode(rawCode);
+  if (!code) throw E.bad("رمز الدعوة غير صحيح.", "This invite code is not valid.");
+  const d = await findInvite(code);
+  if (!d) throw E.bad("لم نجد هذه الدعوة. تأكد من الرمز.", "We could not find this invite. Please check the code.");
   if (d.inviter === a.username) throw E.bad("لا يمكنك قبول دعوتك أنت.", "You can't accept your own invite.");
-  if (d.invitee === a.username) return { joined: true };
-  if (d.invitee) throw E.bad("هذه الدعوة استُخدمت بالفعل.", "This invite was already used.");
-  // The challenge starts when the friend accepts, so both begin on the same day.
-  const upd = must(await db().from("hl_duos").update({ invitee: a.username, start_date: a.today, chain_start: a.today }).eq("id", d.id).is("invitee", null).select("id")) as { id: string }[];
-  if (!upd.length) throw E.bad("هذه الدعوة استُخدمت بالفعل.", "This invite was already used.");
+  if (expired(d)) throw E.bad("انتهت هذه الدعوة. اطلب من صديقك رابطًا جديدًا.", "This invite has expired. Ask your friend for a new link.");
+  const inviter = must(await db().from("hl_profiles").select("deleted_at").eq("username", d.inviter).maybeSingle()) as { deleted_at: string | null } | null;
+  if (!inviter || inviter.deleted_at) throw E.bad("لم نجد هذه الدعوة. تأكد من الرمز.", "We could not find this invite. Please check the code.");
+
+  const running = must(await db().from("hl_duos").select("inviter,invitee").or(`inviter.eq.${d.inviter},invitee.eq.${d.inviter}`).not("invitee", "is", null).gte("start_date", addDays(a.today, -(DUO_DAYS - 1)))) as { inviter: string; invitee: string }[];
+  if (running.some((r) => r.inviter === a.username || r.invitee === a.username)) return { joined: true }; // already in a challenge together
+  if (running.filter((r) => r.inviter === d.inviter).length >= INVITE_MAX_FRIENDS) throw E.bad("اكتمل عدد أصدقاء هذا التحدي. ابدأ تحديك وادعُ صديقك أنت.", "This challenge already has all its friends. Start your own and invite your friend.");
+
+  // The challenge starts when the friend accepts, so both begin on the same day. Only one person can take the invite row itself (atomic).
+  const taken = d.invitee ? [] : must(await db().from("hl_duos").update({ invitee: a.username, start_date: a.today, chain_start: a.today }).eq("id", d.id).is("invitee", null).select("id")) as { id: string }[];
+  const pair = taken[0] ?? (must(await db().from("hl_duos").insert({ code: newCode(), inviter: d.inviter, invitee: a.username, start_date: a.today, chain_start: a.today }).select("id").single()) as { id: string });
+  await claimReferral(a, d.inviter).catch(() => undefined); // brand-new accounts also count as invited (same rules and cap as before)
+  after(() => notifyEvent(d.inviter, `duo_join_${pair.id}`, (lang) => duoJoinedText({ partner: `@${a.username}`, lang }), "/community"));
   return { joined: true };
 }
 
@@ -75,8 +111,9 @@ async function renewFinished(a: Auth, rows: Duo[]): Promise<boolean> {
 
 /** My duos from the last two weeks (renewed ones replaced by their newest week) with day counts, the shared streak and today's status. */
 export async function listDuos(a: Auth) {
-  const since = new Date(Date.now() - 14 * 86400_000).toISOString();
-  const load = async () => must(await db().from("hl_duos").select("*").or(`inviter.eq.${a.username},invitee.eq.${a.username}`).gte("created_at", since).order("created_at", { ascending: false }).limit(10)) as Duo[];
+  // A pair counts from the day it started (an invite can be accepted weeks after it was made); an open invite from the day it was made.
+  const load = async () => (must(await db().from("hl_duos").select("*").or(`inviter.eq.${a.username},invitee.eq.${a.username}`).gte("start_date", addDays(a.today, -INVITE_VALID_DAYS)).order("created_at", { ascending: false }).limit(30)) as Duo[])
+    .filter((d) => (d.invitee ? d.start_date >= addDays(a.today, -LIST_DAYS) : !expired(d)));
   let rows = await load();
   if (await renewFinished(a, rows).catch(() => false)) rows = await load();
   const replaced = new Set(rows.filter((d) => d.renewed_from).map((d) => d.renewed_from as string));
@@ -91,11 +128,10 @@ export async function listDuos(a: Auth) {
     const week = [...mineAll].filter((x) => x >= d.start_date);
     const weekT = [...theirsAll].filter((x) => x >= d.start_date);
     const sh = partner ? sharedStreak(from, to, a.today, mineAll, theirsAll) : { streak: 0, graceUsed: false };
-    const ageDays = Math.floor((Date.now() - new Date(d.created_at).getTime()) / 86400_000);
     out.push({
       id: d.id, code: partner ? undefined : d.code, partner, startDate: d.start_date, endDate: end, finished: a.today > end, mine: week.length, theirs: weekT.length, total: DUO_DAYS,
       sharedStreak: sh.streak, graceUsed: sh.graceUsed, meDoneToday: mineAll.has(a.today), partnerDoneToday: theirsAll.has(a.today),
-      expiresInDays: partner ? null : Math.max(0, INVITE_VALID_DAYS - ageDays),
+      expiresInDays: partner ? null : Math.max(0, INVITE_VALID_DAYS - Math.floor(ageMs(d) / 86400_000)),
       autoRenew: d.auto_renew, week: Math.floor((dayNumber(d.start_date) - dayNumber(from)) / DUO_DAYS) + 1,
     });
   }

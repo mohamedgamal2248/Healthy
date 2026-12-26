@@ -63,3 +63,9 @@ test("signing in from an ordinary browser leads to Pi Sign-In, not a dead end", 
   await expect(link).toBeVisible();
   expect(await link.getAttribute("href")).toContain("https://accounts.pinet.com/oauth/authorize");
 });
+
+test("an invite link that does not exist explains itself", async ({ page }) => {
+  const res = await page.goto("/i/ZZZZZZZZZZ");
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "We could not find this invite" })).toBeVisible();
+});

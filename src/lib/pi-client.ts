@@ -15,6 +15,7 @@ declare global {
     Pi?: {
       init: (c: { version: string; sandbox?: boolean }) => void;
       authenticate: (scopes: string[], onIncomplete: (p: PiPaymentDTO) => void) => Promise<{ accessToken: string; user: { uid: string; username?: string } }>;
+      openShareDialog?: (title: string, message: string) => void;
       createPayment: (data: { amount: number; memo: string; metadata: Record<string, unknown> }, cb: PiCallbacks) => void;
     };
   }
@@ -32,6 +33,12 @@ function init() {
   if (inited || !window.Pi) return;
   window.Pi.init({ version: "2.0", sandbox: process.env.NEXT_PUBLIC_PI_SANDBOX === "true" });
   inited = true;
+}
+
+/** Pi Browser's own share dialog. False when it is not available here, so the caller can use another way. */
+export function openPiShare(title: string, message: string): boolean {
+  if (!isPiBrowser() || !window.Pi?.openShareDialog) return false;
+  try { init(); window.Pi.openShareDialog(title, message); return true; } catch { return false; }
 }
 
 /** A payment left open by an earlier session: finish it on the server (which re-verifies everything). */

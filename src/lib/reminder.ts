@@ -148,6 +148,13 @@ export function duoNudgeText({ partner, lang }: { partner: string; lang: Lang })
     : { title: `${partner} is waiting for you`, body: "A friendly nudge: finish today's challenge and keep your shared streak." };
 }
 
+/** A friend accepted the invite. */
+export function duoJoinedText({ partner, lang }: { partner: string; lang: Lang }): { title: string; body: string } {
+  return lang === "ar"
+    ? { title: `${partner} قبل دعوتك`, body: "بدأ تحدي السبعة أيام بينكما. أنجز تحدي اليوم وابدآ السلسلة" }
+    : { title: `${partner} accepted your invite`, body: "Your 7-day challenge has started. Finish today's challenge to begin your shared streak." };
+}
+
 /** The duo renewed itself for another week because both friends took part. */
 export function duoRenewText({ partner, week, lang }: { partner: string; week: number; lang: Lang }): { title: string; body: string } {
   return lang === "ar"

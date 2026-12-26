@@ -2,12 +2,12 @@
 import { PlusBadge, sinceLabel } from "@/components/Plus";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { PINET_URL } from "@/config/pi";
 import { useGet } from "@/lib/useGet";
 import { useApp } from "@/components/AppProvider";
 import { EmptyState, Gate, Notice, PageHeader, PageSkeleton, Spinner, Tabs, VerifiedBadge } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DuoSection, type Duo } from "@/components/DuoSection";
+import { useInvite } from "@/components/useInvite";
 import { addDays, dayNumber, hash } from "@/lib/dates";
 
 type Pub = {
@@ -31,6 +31,7 @@ function Inner() {
   const { data: pub, reload: reloadPub } = useGet<Pub>("/public/community", (e) => toast(errMsg(e), "err"), { anon: true });
   const { data: mine, reload: load } = useGet<Mine>("/community/me", (e) => toast(errMsg(e), "err"));
   const { data: duoData, reload: reloadDuos } = useGet<{ duos: Duo[] }>("/duo", (e) => toast(errMsg(e), "err"));
+  const { invite, busy: inviting } = useInvite(reloadDuos);
   const { data: hist } = useGet<{ weeks: Week[] }>("/community/history", () => undefined);
   const [cheeredNow, setCheeredNow] = useState<string[]>([]);
   // Likes / saves change immediately on screen; the cached public counters catch up within a minute.
@@ -44,14 +45,6 @@ function Inner() {
   const act = async (path: string) => { setBusy(true); try { await api(path, { body: {} }); await Promise.all([load(), reloadPub()]); } catch (e) { toast(errMsg(e), "err"); } finally { setBusy(false); } };
   const like = async (id: string) => { try { const r = await api<{ liked: boolean; likes: number }>(`/recipes/${id}/like`, { body: {} }); setOv((o) => ({ ...o, [id]: { ...o[id], liked: r.liked, likes: r.likes } })); } catch (e) { toast(errMsg(e), "err"); } };
   const save = async (id: string) => { try { const r = await api<{ favourite: boolean }>("/favourites", { body: { type: "recipe", id } }); const base = [...d.topRecipes, ...d.latestRecipes].find((x) => x.id === id); setOv((o) => ({ ...o, [id]: { ...o[id], saved: r.favourite, saves: Math.max(0, (base?.saves ?? 0) + (r.favourite === !!base?.saved ? 0 : r.favourite ? 1 : -1)) } })); } catch (e) { toast(errMsg(e), "err"); } };
-  const invite = async () => {
-    const url = `${PINET_URL}/?ref=${encodeURIComponent(me?.profile.username ?? "")}`;
-    const text = tr(`انضم لتحدي الأسبوع معايا على Healthy: ${tr(d.group.title_ar, d.group.title_en)}`, `Join this week's challenge with me on Healthy: ${d.group.title_en}`);
-    try {
-      if (navigator.share) await navigator.share({ title: "Healthy", text, url });
-      else { await navigator.clipboard.writeText(`${text} ${url}`); toast(tr("تم نسخ رابط الدعوة", "Invite link copied"), "ok"); }
-    } catch { /* cancelled */ }
-  };
   const cheer = async (to: string) => {
     try { await api("/community/cheer", { body: { to } }); setCheeredNow((c) => [...c, to]); toast(tr("وصل تشجيعك", "Your cheer was sent"), "ok"); }
     catch (e) { toast(errMsg(e), "err"); }
@@ -96,7 +89,7 @@ function Inner() {
         ) : (
           <button className="btn mt-4 !bg-white !text-sun-600" disabled={busy} onClick={() => act("/community/join")}>{busy ? <Spinner size={18} /> : <Icon name="plus" />}{tr("انضم بضغطة واحدة", "Join with one tap")}</button>
         )}
-        <button className="btn mt-3 w-full !border-2 !border-white/70 !bg-transparent !text-white" onClick={invite}><Icon name="share" size={18} />{tr("ادعُ أصحابك للتحدي", "Invite friends to the challenge")}</button>
+        <button className="btn mt-3 w-full !border-2 !border-white/70 !bg-transparent !text-white" onClick={invite} disabled={inviting}><Icon name="share" size={18} />{tr("ادعُ أصحابك للتحدي", "Invite friends to the challenge")}</button>
         <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-xs font-extrabold"><Icon name="bolt" size={14} />{tr("كل دعوة تكتمل: كريدت AI مجاني لك ولصديقك (حتى ٣)", "Each completed invite: a free AI credit for you and your friend (up to 3)")}</p>
       </section>
       <DuoSection duos={duos} reload={reloadDuos} cheered={cheered} onCheer={cheer} />

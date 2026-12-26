@@ -49,7 +49,7 @@ test("Chinese lookup: exact texts, changing parts, nested texts, dates; unknown 
 
 test("notifications: every English line has a Chinese one, and the language follows the person", () => {
   const day = { target: 2000, proteinTarget: 100, eatenKcal: 900, eatenProtein: 40, entries: 2 };
-  const out: { title: string; body: string }[] = [R.comebackText({ lang: "zh", seed: 0 }), R.comebackText({ lang: "zh", seed: 1 }), R.expiryText({ daysLeft: 1, lang: "zh" }), R.expiryText({ daysLeft: 3, lang: "zh" }), R.streakMilestoneText({ days: 7, record: true, lang: "zh" }), R.streakMilestoneText({ days: 7, record: false, lang: "zh" }), R.groupFinishText({ lang: "zh" }), R.cheerText({ from: "@abc", lang: "zh" }), R.duoTurnText({ partner: "@abc", lang: "zh" }), R.duoNudgeText({ partner: "@abc", lang: "zh" }), R.duoRenewText({ partner: "@abc", week: 2, lang: "zh" }), R.streakRiskText({ streak: 5, lang: "zh" }), R.welcomeNudgeText("zh"), R.weeklyText({ activeDays: 3, challenges: 1, foodDays: 2, weightDelta: -0.5, towardGoal: true, streak: 3 }, "zh")];
+  const out: { title: string; body: string }[] = [R.comebackText({ lang: "zh", seed: 0 }), R.comebackText({ lang: "zh", seed: 1 }), R.expiryText({ daysLeft: 1, lang: "zh" }), R.expiryText({ daysLeft: 3, lang: "zh" }), R.streakMilestoneText({ days: 7, record: true, lang: "zh" }), R.streakMilestoneText({ days: 7, record: false, lang: "zh" }), R.groupFinishText({ lang: "zh" }), R.cheerText({ from: "@abc", lang: "zh" }), R.duoTurnText({ partner: "@abc", lang: "zh" }), R.duoNudgeText({ partner: "@abc", lang: "zh" }), R.duoJoinedText({ partner: "@abc", lang: "zh" }), R.duoRenewText({ partner: "@abc", week: 2, lang: "zh" }), R.streakRiskText({ streak: 5, lang: "zh" }), R.welcomeNudgeText("zh"), R.weeklyText({ activeDays: 3, challenges: 1, foodDays: 2, weightDelta: -0.5, towardGoal: true, streak: 3 }, "zh")];
   for (let seed = 0; seed < 3; seed++) for (const streak of [0, 1, 2, 5]) for (const d of [null, day, { ...day, entries: 0 }, { ...day, eatenProtein: 99 }]) out.push(R.smartReminderText({ streak, lang: "zh", day: d, seed }));
   for (const d of [1, 3, 7]) for (const hasFood of [true, false]) for (const streak of [0, 3]) { const t = R.lifecycleText({ day: d, streak, hasFood, lang: "zh" }); if (t) out.push(t); }
   for (const t of out) { const z = R.inLang("zh", t); for (const s of [z.title, z.body]) assert.ok(/\p{Script=Han}/u.test(s) && !/[A-Za-z]{3,}/.test(s.replace(/Healthy|AI|@abc/g, "")), s); }
@@ -154,4 +154,25 @@ test("screens: one challenge first, the start button explains itself, meals come
   assert.equal(readdirSync("public/food").length, MEAL_SEEDS.length);
   assert.match(read("src/app/layout.tsx"), /DISPLAY_SCRIPT/);
   assert.doesNotMatch(read("src/app/globals.css"), /@apply[^;]*bg-white/, "surfaces use the card colour so they follow the theme");
+});
+
+test("invite links: new, old and typed codes are all understood, anything else is refused", async () => {
+  const { inviteUrl, readInviteCode } = await import("../src/config/invite");
+  const code = "ABCDE23456";
+  assert.ok(inviteUrl(code).endsWith(`/i/${code}`), "the code is in the path, which PiNet passes on");
+  for (const s of [code, " abcde23456 ", inviteUrl(code), `https://healthai4171.pinet.com/?duo=${code}`, `Join me on Healthy\n${inviteUrl(code)}`]) assert.equal(readInviteCode(s), code, s);
+  for (const s of ["", "abc", "ab cde 23456", "https://example.com/", "../../etc"]) assert.equal(readInviteCode(s), null, s);
+});
+
+test("an invite opened in Chrome keeps its code on the way to Pi Browser", async () => {
+  const { piBrowserUrl, isAndroidChrome } = await import("../src/lib/pi-handoff");
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36" } });
+  try {
+    assert.ok(isAndroidChrome());
+    const url = piBrowserUrl("/i/ABCDE23456");
+    assert.ok(url.startsWith("intent://healthai4171.pinet.com/i/ABCDE23456#Intent"));
+    assert.ok([1, 2, 3].reduce((u) => decodeURIComponent(u), url.split("browser_fallback_url=")[1]).includes("/i/ABCDE23456"), "also after installing Pi Browser");
+    assert.ok(piBrowserUrl("/?ref=someone").includes("/?ref=someone"));
+  } finally { if (before) Object.defineProperty(globalThis, "navigator", before); else delete (globalThis as { navigator?: unknown }).navigator; }
 });

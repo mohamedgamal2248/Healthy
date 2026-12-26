@@ -41,6 +41,8 @@ export const ZH_NOTIFY: Dict = {
   "Your turn: one small challenge keeps your shared streak going.": "轮到你了：一个小挑战就能延续你们的共同记录。",
   "{0} is waiting for you": "{0} 在等你",
   "A friendly nudge: finish today's challenge and keep your shared streak.": "友情提醒：完成今天的挑战，保持你们的共同记录。",
+  "{0} accepted your invite": "{0} 接受了你的邀请",
+  "Your 7-day challenge has started. Finish today's challenge to begin your shared streak.": "你们的7天挑战开始了。完成今天的挑战，开启共同记录吧。",
   "Your challenge with {0} renewed": "你和 {0} 的挑战已续期",
   "Week {0} has started and your shared streak continues. Finish today's challenge.": "第{0}周开始了，你们的共同记录还在继续。完成今天的挑战吧。",
   "Day two with Healthy": "使用 Healthy 的第二天",

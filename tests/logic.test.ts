@@ -494,12 +494,12 @@ test("hourly reminders: both cron secrets accepted, others refused; plan-expiry 
   assert.match(route, /hl_claim_reminders/); assert.match(route, /hl_claim_expiry_notices/); // SQL claims = no double sends
 });
 
-test("duo challenge: verified-only, rate limited, single-use invites, no health data; sharing is a link only", async () => {
+test("duo challenge: verified-only, rate limited, a capped number of friends per link, no health data; sharing is a link only", async () => {
   const { readFileSync } = await import("node:fs");
   const d = readFileSync("src/server/duo.ts", "utf8");
-  assert.match(d, /is\("invitee", null\)/); // an invite can be accepted only once (atomic)
+  assert.match(d, /is\("invitee", null\)/); // only one friend can take the invite row itself (atomic)
   assert.match(d, /d\.inviter === a\.username/); // not your own invite
-  assert.match(d, /INVITE_VALID_DAYS/);
+  assert.match(d, /INVITE_VALID_DAYS/); assert.match(d, />= INVITE_MAX_FRIENDS/);
   assert.doesNotMatch(d, /weight|conditions|goal/); // only names and day counts leave the server
   assert.match(readFileSync("src/app/api/duo/join/route.ts", "utf8"), /rateLimit\("duo-join"/); // code guessing is throttled
   assert.match(readFileSync("src/app/api/duo/route.ts", "utf8"), /requireVerified/);

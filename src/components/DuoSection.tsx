@@ -2,10 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { PINET_URL } from "@/config/pi";
+import { INVITE_MAX_FRIENDS, inviteUrl, readInviteCode } from "@/config/invite";
 import { useApp, type Lang } from "./AppProvider";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
+import { useInvite } from "./useInvite";
 
 export type Duo = {
   id: string; code?: string; partner: string | null; startDate: string; endDate: string; finished: boolean; mine: number; theirs: number; total: number;
@@ -21,17 +22,16 @@ const range = (a: string, b: string, lang: Lang) => {
 /** 7-day challenge with a friend: invite by link, see each other's days, build a shared streak, cheer and nudge. */
 export function DuoSection({ duos, reload, cheered, onCheer }: { duos: Duo[]; reload: () => void; cheered: string[]; onCheer: (to: string) => Promise<void> }) {
   const { tr, lang, toast, errMsg } = useApp();
-  const [busy, setBusy] = useState(false);
+  const { invite, share, copy, busy } = useInvite(reload);
+  const [typed, setTyped] = useState("");
+  const [joining, setJoining] = useState(false);
   const [nudged, setNudged] = useState<string[]>([]);
-  const link = (code: string) => `${PINET_URL}/?duo=${code}`;
-  const text = tr("تعال نكمل تحدي ٧ أيام مع بعض على Healthy", "Join me for a 7-day challenge on Healthy");
-  const share = async (code: string) => {
-    try { if (navigator.share) await navigator.share({ title: "Healthy", text, url: link(code) }); else { await navigator.clipboard.writeText(`${text} ${link(code)}`); toast(tr("تم نسخ رابط الدعوة", "Invite link copied"), "ok"); } } catch { /* share sheet dismissed */ }
-  };
-  const invite = async () => {
-    setBusy(true);
-    try { const { code } = await api<{ code: string }>("/duo", { body: {} }); await share(code); reload(); }
-    catch (e) { toast(errMsg(e), "err"); } finally { setBusy(false); }
+  const join = async () => {
+    const code = readInviteCode(typed);
+    if (!code) { toast(tr("رمز الدعوة غير صحيح.", "This invite code is not valid."), "err"); return; }
+    setJoining(true);
+    try { await api("/duo/join", { body: { code } }); setTyped(""); reload(); toast(tr("انضممت إلى تحدي صديقك لمدة 7 أيام", "You joined your friend's 7-day challenge"), "ok"); }
+    catch (e) { toast(errMsg(e), "err"); } finally { setJoining(false); }
   };
   const toggleRenew = async (id: string, enabled: boolean) => {
     try { await api("/duo/renew", { body: { id, enabled } }); reload(); toast(enabled ? tr("التجديد التلقائي مفعّل", "Auto-renew is on") : tr("تم إيقاف التجديد التلقائي", "Auto-renew is off"), "ok"); }
@@ -96,22 +96,31 @@ export function DuoSection({ duos, reload, cheered, onCheer }: { duos: Duo[]; re
         <div className="fade-up space-y-2 rounded-2xl border border-dashed border-brand-300 bg-brand-50/60 p-3.5">
           <div className="flex items-center justify-between gap-2">
             <p className="font-extrabold">{tr("في انتظار صديقك…", "Waiting for your friend…")}</p>
-            {latestPending.expiresInDays !== null && <span className="text-xs font-bold text-ink-soft">{tr(`تنتهي خلال ${latestPending.expiresInDays} أيام`, `Expires in ${latestPending.expiresInDays} days`)}</span>}
+            {latestPending.expiresInDays !== null && <span className="text-xs font-bold text-ink-soft">{tr(`تنتهي خلال ${latestPending.expiresInDays} ${latestPending.expiresInDays > 10 ? "يومًا" : "أيام"}`, `Expires in ${latestPending.expiresInDays} days`)}</span>}
           </div>
           {latestPending.code && (
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn-soft btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(link(latestPending.code!)); toast(tr("تم نسخ رابط الدعوة", "Invite link copied"), "ok"); } catch { /* ignore */ } }}><Icon name="copy" size={16} />{tr("انسخ الرابط", "Copy link")}</button>
-              <button className="btn-soft btn-sm" onClick={() => share(latestPending.code!)}><Icon name="share" size={16} />{tr("شارك", "Share")}</button>
-            </div>
+            <>
+              <p dir="ltr" className="select-all break-all rounded-xl bg-card px-3 py-2 text-center text-sm font-bold">{inviteUrl(latestPending.code)}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn-soft btn-sm" onClick={() => copy(latestPending.code!)}><Icon name="copy" size={16} />{tr("انسخ الرابط", "Copy link")}</button>
+                <button className="btn-primary btn-sm" onClick={() => share(latestPending.code!)}><Icon name="share" size={16} />{tr("شارك", "Share")}</button>
+              </div>
+              <p className="muted">{tr(`الرابط نفسه يصلح لحتى ${INVITE_MAX_FRIENDS} أصدقاء.`, `The same link works for up to ${INVITE_MAX_FRIENDS} friends.`)}</p>
+            </>
           )}
-          {pending.length > 1 && <p className="muted">{tr(`و${pending.length - 1} دعوات أخرى معلّقة`, `and ${pending.length - 1} more pending invites`)}</p>}
         </div>
       )}
 
       {!latestPending && (
-        <button className="btn-primary w-full" onClick={invite} disabled={busy}>{busy ? <Spinner size={18} /> : <Icon name="users" size={18} />}{tr("ادعُ صديقًا لتحدي ٧ أيام", "Invite a friend to a 7-day challenge")}</button>
+        <button className="btn-primary w-full" onClick={invite} disabled={busy}>{busy ? <Spinner size={18} /> : <Icon name="users" size={18} />}{paired.length ? tr("دعوة صديق آخر", "Invite another friend") : tr("ادعُ صديقًا لتحدي ٧ أيام", "Invite a friend to a 7-day challenge")}</button>
       )}
-      {latestPending && <button className="btn-ghost btn-sm w-full" onClick={invite} disabled={busy}>{busy ? <Spinner size={16} /> : <Icon name="plus" size={16} />}{tr("دعوة صديق آخر", "Invite another friend")}</button>}
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 text-sm font-extrabold text-brand-700 [&::-webkit-details-marker]:hidden">{tr("وصلتك دعوة؟ اكتب الرمز", "Got an invite? Enter the code")}<Icon name="chevronD" size={16} className="transition group-open:rotate-180" /></summary>
+        <form className="mt-1 flex gap-2" onSubmit={(e) => { e.preventDefault(); void join(); }}>
+          <input className="field min-w-0 flex-1" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="ABCDE23456" aria-label={tr("رمز الدعوة أو رابطها", "Invite code or link")} autoCapitalize="characters" autoComplete="off" />
+          <button className="btn-primary shrink-0" disabled={joining || !typed.trim()}>{joining ? <Spinner size={18} /> : null}{tr("انضم", "Join")}</button>
+        </form>
+      </details>
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { api, ApiError, rememberToken, getToken } from "@/lib/api";
 import { clearGetCache, prefetchRoute } from "@/lib/useGet";
 import { canUsePiSdk, inPiContext, piSignIn } from "@/lib/pi-client";
 import { isAndroidChrome, piBrowserUrl } from "@/lib/pi-handoff";
+import { invitePath, readInviteCode } from "@/config/invite";
 import { startPiOAuth } from "@/lib/pi-oauth";
 import { isLang, prefersSimplifiedChinese, type Lang } from "@/lib/lang";
 
@@ -72,15 +73,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       else if (prefersSimplifiedChinese(navigator.languages ?? [navigator.language])) setLangState("zh"); // a guess, until the person picks
     } catch {}
   }, []);
-  // Invite links look like /?ref=username: remember the inviter until the user signs in.
+  // Older invite links: /?ref=username is remembered until sign-in; /?duo=CODE opens the invite page (also for people already signed in).
   useEffect(() => {
     try {
       const ref = new URLSearchParams(window.location.search).get("ref");
       if (ref && /^[A-Za-z0-9_.@-]{3,33}$/.test(ref)) localStorage.setItem("healthy.ref", ref);
       const duo = new URLSearchParams(window.location.search).get("duo");
-      if (duo && /^[A-Za-z0-9]{6,24}$/.test(duo)) localStorage.setItem("healthy.duo", duo);
+      if (duo && readInviteCode(duo)) router.replace(invitePath(readInviteCode(duo)!));
     } catch {}
-  }, []);
+  }, [router]);
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -181,7 +182,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const duo = localStorage.getItem("healthy.duo");
         if (duo) {
           localStorage.removeItem("healthy.duo");
-          const r = await api<{ joined: boolean }>("/duo/join", { body: { code: duo } }).catch(() => null);
+          const r = await api<{ joined: boolean }>("/duo/join", { body: { code: duo } }).catch((e) => { toast(errMsg(e), "err"); return null; });
           if (r?.joined) toast(tr("انضممت إلى تحدي صديقك لمدة 7 أيام", "You joined your friend's 7-day challenge"), "ok");
         }
       } catch {}
@@ -189,14 +190,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const keep = window.location.pathname === "/pricing" && new URLSearchParams(window.location.search).get("buy");
       router.push(keep ? window.location.pathname + window.location.search : "/today"); // value first: challenges work right away; the profile is one tap away on Today
     },
-    [refresh, router, toast, tr],
+    [refresh, router, toast, tr, errMsg],
   );
 
   const signIn = useCallback(async () => {
     // Plain Chrome on Android hands Pi's OAuth page straight to the Pi Browser app, which cannot load it ("Something
     // went wrong"). So continue directly in Pi Browser, where the Pi SDK signs the user in. Must run inside the tap.
     if (!inPiContext() && isAndroidChrome()) {
-      window.location.href = piBrowserUrl(window.location.pathname === "/" ? "/" : window.location.pathname + window.location.search);
+      window.location.href = piBrowserUrl(window.location.pathname + window.location.search);
       return;
     }
     setSigningIn(true);
